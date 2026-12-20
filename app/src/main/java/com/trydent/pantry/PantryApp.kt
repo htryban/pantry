@@ -9,6 +9,7 @@ class PantryApp : Application() {
         super.onCreate()
         instance = this
         repo = createRepository(this)
+        com.trydent.pantry.core.importer.RecipeScraper.init(this)
     }
 
     companion object {
