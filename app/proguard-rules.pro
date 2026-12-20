@@ -1,0 +1,5 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class com.trydent.pantry.**$$serializer { *; }
+-keepclassmembers class com.trydent.pantry.** { *** Companion; }
+-dontwarn org.jspecify.**
+-dontwarn com.google.re2j.**
