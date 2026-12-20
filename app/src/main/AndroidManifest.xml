@@ -3,6 +3,13 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Lets Pantry see an installed microG (found by its account authenticator) for Google sign-in. -->
+    <queries>
+        <intent>
+            <action android:name="android.accounts.AccountAuthenticator" />
+        </intent>
+    </queries>
+
     <application
         android:name=".PantryApp"
         android:allowBackup="false"
