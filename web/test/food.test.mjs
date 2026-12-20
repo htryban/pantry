@@ -40,7 +40,7 @@ run("parse", V.parse, (c, check) => {
 });
 run("format", V.format, (c, check) => check(`format ${c.amount}`, c.out, Format.amount(new Amount(c.amount[0], c.amount[1]))));
 run("scale", V.scale, (c, check) =>
-  check(`scale '${c.in}' x${c.factor} ${c.system}`, c.out, Format.ingredient(Scaler.scale(IngredientParser.parse(c.in), c.factor, c.system))));
+  check(`scale '${c.in}' x${c.factor} ${c.system}`, c.out, Format.ingredient(Scaler.scale(IngredientParser.parse(c.in), c.factor, c.system), c.system)));
 run("servings", V.servings, (c, check) => check(`servings '${c.in}'`, c.out, Servings.parse(c.in)));
 run("durations", V.durations, (c, check) => {
   const got = DurationFinder.find(c.in).map((s) => [c.in.substring(s.start, s.end), s.minSeconds, s.maxSeconds, s.label]);
