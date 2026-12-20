@@ -1,5 +1,5 @@
 {
- "_doc": "Shared test vectors for the Pantry food engine (Kotlin core/food and web/js/food.js). Every top-level key except _doc is a list of cases; an implementation must satisfy all of them.\nparse: {in, header?, amount?, unit?, name?, note?}  - IngredientParser.parse(in). Only the fields present are checked. amount is null (no amount) or [min,max] (numbers, compared with 1e-4 tolerance); unit is a unit id (\"cup\",\"tbsp\",\"tsp\",\"floz\",\"pint\",\"quart\",\"gallon\",\"ml\",\"l\",\"oz\",\"lb\",\"g\",\"kg\",\"pinch\",\"dash\",\"clove\",\"can\",\"jar\",\"package\",\"stick\",\"slice\",\"bunch\",\"sprig\",\"head\",\"stalk\",\"handful\",\"bottle\",\"bag\",\"box\",\"strip\",\"piece\") or null; header is true for section headers (name holds the header text).\nformat: {amount:[min,max], out}  - Format.amount.\nscale: {in, factor, system, out}  - parse(in), Scaler.scale(factor, system) (system is ORIGINAL|US|METRIC), then Format.ingredient == out.\nservings: {in, out}  - Servings.parse; out is a number or null.\ndurations: {in, spans:[{text,min,max,label}]}  - DurationFinder.find; text is the matched substring of in (start..end), min/max are seconds, label is the display label.\nstepScale: {in, factor, system, out}  - StepScaler.scale.\nannotate: {ingredients:[lines], steps:[...], out:[[{ing,text,full}]...]}  - one list per step; text is the substring step[start..end]; mentions sorted by start.\ngrocery: {in:[ingredient lines], out:[strings]}  - parse each, Grocery.merge, then Format.ingredient of each result.\naisle: {in, out}  - Grocery.aisle(in).",
+ "_doc": "Shared test vectors for the Pantry food engine (Kotlin core/food and web/js/food.js). Every top-level key except _doc is a list of cases; an implementation must satisfy all of them.\nparse: {in, header?, amount?, unit?, name?, note?}  - IngredientParser.parse(in). Only the fields present are checked. amount is null (no amount) or [min,max] (numbers, compared with 1e-4 tolerance); unit is a unit id (\"cup\",\"tbsp\",\"tsp\",\"floz\",\"pint\",\"quart\",\"gallon\",\"ml\",\"l\",\"oz\",\"lb\",\"g\",\"kg\",\"pinch\",\"dash\",\"clove\",\"can\",\"jar\",\"package\",\"stick\",\"slice\",\"bunch\",\"sprig\",\"head\",\"stalk\",\"handful\",\"bottle\",\"bag\",\"box\",\"strip\",\"piece\") or null; header is true for section headers (name holds the header text).\nformat: {amount:[min,max], out}  - Format.amount.\nscale: {in, factor, system, out}  - parse(in), Scaler.scale(factor, system) (system is ORIGINAL|US|METRIC), then Format.ingredient == out.\nservings: {in, out}  - Servings.parse; out is a number or null.\ndurations: {in, spans:[{text,min,max,label}]}  - DurationFinder.find; text is the matched substring of in (start..end), min/max are seconds, label is the display label.\nstepScale: {in, factor, system, out}  - StepScaler.scale.\nannotate: {ingredients:[lines], steps:[...], out:[[{ing,text,full}]...]}  - one list per step; text is the substring step[start..end]; mentions sorted by start.\ngrocery: {in:[ingredient lines], out:[strings]}  - parse each, Grocery.merge, then Format.ingredient of each result.\naisle: {in, out}  - Grocery.aisle(in).\nmeasure: {in, out}  - Format.measure(parse(in)).",
  "parse": [
   {
    "in": "1/3 cup all-purpose flour, sifted",
@@ -729,6 +729,72 @@
    "factor": 16,
    "system": "ORIGINAL",
    "out": "1 gallon milk"
+  },
+  {
+   "in": "1 medium onion",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 medium onions"
+  },
+  {
+   "in": "2 large eggs",
+   "factor": 0.5,
+   "system": "ORIGINAL",
+   "out": "1 large egg"
+  },
+  {
+   "in": "2 large eggs",
+   "factor": 1.5,
+   "system": "ORIGINAL",
+   "out": "3 large eggs"
+  },
+  {
+   "in": "1 tomato",
+   "factor": 3,
+   "system": "ORIGINAL",
+   "out": "3 tomatoes"
+  },
+  {
+   "in": "1 potato",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 potatoes"
+  },
+  {
+   "in": "1 cherry",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 cherries"
+  },
+  {
+   "in": "1 red bell pepper, diced",
+   "factor": 3,
+   "system": "ORIGINAL",
+   "out": "3 red bell peppers, diced"
+  },
+  {
+   "in": "1 bunch parsley",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 bunches parsley"
+  },
+  {
+   "in": "1 head garlic",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 heads garlic"
+  },
+  {
+   "in": "3 eggs",
+   "factor": 0.4444444,
+   "system": "ORIGINAL",
+   "out": "1 ½ eggs"
+  },
+  {
+   "in": "1 onion",
+   "factor": 1.3333333,
+   "system": "ORIGINAL",
+   "out": "1 ½ onions"
   }
  ],
  "servings": [
@@ -1015,6 +1081,42 @@
    "factor": 2,
    "system": "ORIGINAL",
    "out": "Add a pinch of salt and ½ cup stock."
+  },
+  {
+   "in": "Heat 2 TB oil over high heat.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Heat 4 TB oil over high heat."
+  },
+  {
+   "in": "Add remaining 2 TB oil.",
+   "factor": 2,
+   "system": "US",
+   "out": "Add remaining 4 tbsp oil."
+  },
+  {
+   "in": "Add remaining 2 TB oil.",
+   "factor": 2,
+   "system": "METRIC",
+   "out": "Add remaining 60 ml oil."
+  },
+  {
+   "in": "Add 2 TBSP oil and 1 TSP salt.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Add 4 TBSP oil and 2 TSP salt."
+  },
+  {
+   "in": "Add 2 Tbs butter.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Add 4 Tbs butter."
+  },
+  {
+   "in": "Add 1/2 cup milk and 1 1/2 cups water.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Add 1 cup milk and 3 cups water."
   }
  ],
  "annotate": [
@@ -1269,6 +1371,31 @@
      }
     ]
    ]
+  },
+  {
+   "ingredients": [
+    "1 cup chicken broth"
+   ],
+   "steps": [
+    "Add half the broth.",
+    "Add the remaining broth."
+   ],
+   "out": [
+    [
+     {
+      "ing": 0,
+      "text": "the broth",
+      "full": false
+     }
+    ],
+    [
+     {
+      "ing": 0,
+      "text": "the remaining broth",
+      "full": true
+     }
+    ]
+   ]
   }
  ],
  "grocery": [
@@ -1477,6 +1604,40 @@
   {
    "in": "mystery item",
    "out": "Other"
+  }
+ ],
+ "measure": [
+  {
+   "in": "1 medium onion",
+   "out": "1 medium"
+  },
+  {
+   "in": "2 large eggs",
+   "out": "2 large"
+  },
+  {
+   "in": "2 eggs",
+   "out": "2 eggs"
+  },
+  {
+   "in": "2 bell peppers",
+   "out": "2 bell peppers"
+  },
+  {
+   "in": "3 boneless skinless chicken breasts",
+   "out": "3"
+  },
+  {
+   "in": "1/3 cup flour",
+   "out": "⅓ cup"
+  },
+  {
+   "in": "1 pinch salt",
+   "out": "a pinch"
+  },
+  {
+   "in": "salt",
+   "out": ""
   }
  ]
 }

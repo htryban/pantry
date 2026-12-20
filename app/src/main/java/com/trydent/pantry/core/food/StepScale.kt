@@ -66,7 +66,7 @@ internal object StepScalerImpl {
         if (a == r.first && su == unit) return step.substring(i, endIdx) to endIdx
         val plural = a.max > 1.0 + 1e-9
         val long = LONG.containsMatchIn(written)
-        val unitText = if (long) Units.longName(su, plural) else if (plural) su.plural else su.singular
+        val unitText = if (!long && system == UnitSystem.ORIGINAL && su == unit && su.singular == su.plural && written.length > 1) written else if (long) Units.longName(su, plural) else if (plural) su.plural else su.singular
         return (FormatImpl.amountFor(a, su) + " " + unitText) to endIdx
     }
 }

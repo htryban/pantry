@@ -42,15 +42,25 @@ internal object FormatImpl {
 
     fun measure(p: ParsedIngredient): String {
         val a = p.amount ?: return ""
-        val u = p.unit ?: return amount(a)
+        val u = p.unit ?: return countMeasure(p, a)
         if ((u.id == "pinch" || u.id == "dash") && !a.isRange && abs(a.min - 1.0) < 1e-9) return "a ${u.singular}"
         return amountFor(a, u) + " " + unitName(u, a)
+    }
+
+    private val SIZES = setOf("large", "medium", "small", "big")
+
+    private fun countMeasure(p: ParsedIngredient, a: Amount): String {
+        val n = amount(a)
+        val words = p.name.split(" ").filter { it.isNotBlank() }
+        if (words.isEmpty() || p.name.contains(" or ") || p.name.contains("/")) return n
+        words.firstOrNull { it.lowercase() in SIZES }?.let { return "$n ${it.lowercase()}" }
+        return if (words.size <= 2) "$n ${words.joinToString(" ")}" else n
     }
 
     fun ingredient(p: ParsedIngredient): String {
         if (p.isHeader) return p.name
         val a = p.amount
-        val m = if (a != null && p.unit != null && (p.unit.id == "pinch" || p.unit.id == "dash")) amountFor(a, p.unit) + " " + unitName(p.unit, a) else measure(p)
+        val m = if (a != null && p.unit != null && (p.unit.id == "pinch" || p.unit.id == "dash")) amountFor(a, p.unit) + " " + unitName(p.unit, a) else if (a != null && p.unit == null) amount(a) else measure(p)
         val sb = StringBuilder(m)
         if (p.name.isNotBlank()) { if (sb.isNotEmpty()) sb.append(' '); sb.append(p.name) }
         if (p.note.isNotBlank()) {

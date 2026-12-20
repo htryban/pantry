@@ -54,7 +54,7 @@ object Units {
     private val aliases: Map<String, FoodUnit> = buildMap {
         fun a(u: FoodUnit, vararg names: String) = names.forEach { put(it, u) }
         a(TSP, "tsp", "tsps", "teaspoon", "teaspoons", "tspn")
-        a(TBSP, "tbsp", "tbsps", "tbs", "tbl", "tbls", "tablespoon", "tablespoons", "tblsp", "tblspn")
+        a(TBSP, "tbsp", "tbsps", "tbs", "tb", "tbl", "tbls", "tablespoon", "tablespoons", "tblsp", "tblspn")
         a(FLOZ, "floz", "fluid ounce", "fluid ounces", "fl oz", "fl. oz", "fl-oz")
         a(CUP, "cup", "cups", "c")
         a(PINT, "pint", "pints", "pt", "pts")

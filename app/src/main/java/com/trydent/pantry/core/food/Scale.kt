@@ -22,6 +22,12 @@ internal object Tidy {
         return if (r == 0.0) 0.125 else r
     }
 
+    /** Counts (eggs, onions): halves, whole above 10. Never below ½. */
+    fun half(x: Double): Double = if (x <= 0) 0.0 else if (x >= 10) x.roundToLong().toDouble() else maxOf(0.5, (x * 2).roundToLong() / 2.0)
+
+    /** Counted units (cloves, cans): quarters. */
+    fun quarter(x: Double): Double = if (x <= 0) 0.0 else if (x >= 10) x.roundToLong().toDouble() else maxOf(0.25, (x * 4).roundToLong() / 4.0)
+
     private val EIGHTHS = listOf(0.0, 0.125, 0.25, 1.0 / 3, 0.5, 2.0 / 3, 0.75, 1.0)
     private val QUARTERS = listOf(0.0, 0.25, 1.0 / 3, 0.5, 2.0 / 3, 0.75, 1.0)
 
@@ -67,6 +73,7 @@ internal object Tidy {
                 cups >= 16 - EPS -> Units.GALLON
                 (orig?.id == "pint" || orig?.id == "quart" || orig?.id == "gallon") && cups >= 2 - EPS ->
                     if (cups >= 16 - EPS) Units.GALLON else if (cups >= 4 - EPS) Units.QUART else Units.PINT
+                (orig?.id == "tbsp" || orig?.id == "tsp") && cups < 0.26 && ref / Units.TBSP.toBase >= 0.98 -> Units.TBSP
                 cups >= 0.25 - EPS -> Units.CUP
                 ref / Units.TBSP.toBase >= 0.98 -> Units.TBSP
                 else -> Units.TSP
@@ -79,7 +86,7 @@ internal object Tidy {
                 if (bad) { unit = Units.TBSP; q = qr(minBase, maxBase, unit); keepTbsp = true }
             }
             if (unit == Units.TSP && q.min >= 3 - EPS) { unit = Units.TBSP; q = qr(minBase, maxBase, unit) }
-            if (unit == Units.TBSP && !keepTbsp && q.min >= 4 - EPS) { unit = Units.CUP; q = qr(minBase, maxBase, unit) }
+            if (unit == Units.TBSP && !keepTbsp && q.min > 4 + EPS) { unit = Units.CUP; q = qr(minBase, maxBase, unit) }
             if (unit == Units.FLOZ && q.min >= 8 - EPS) { unit = Units.CUP; q = qr(minBase, maxBase, unit) }
             return q to unit
         }
@@ -113,7 +120,9 @@ object ScalerImpl {
         val unit = ing.unit
         if (factor == 1.0 && (unit == null || (unit.dimension != Dimension.VOLUME && unit.dimension != Dimension.MASS))) return ing
         if (unit == null || (unit.dimension != Dimension.VOLUME && unit.dimension != Dimension.MASS)) {
-            return ing.copy(amount = Amount(Tidy.quantize(scaled.min), Tidy.quantize(scaled.max)).collapse())
+            val q = if (unit == null) Amount(Tidy.half(scaled.min), Tidy.half(scaled.max)) else Amount(Tidy.quarter(scaled.min), Tidy.quarter(scaled.max))
+            val qa = q.collapse()
+            return if (unit == null) ing.copy(amount = qa, name = Plural.adjust(ing.name, qa.max > 1.0 + 1e-9)) else ing.copy(amount = qa)
         }
         val metric = when (system) {
             UnitSystem.METRIC -> true
@@ -129,4 +138,53 @@ object ScalerImpl {
     }
 
     private fun Amount.collapse() = if (max - min < 1e-9) Amount(min) else this
+}
+
+/** Simple English pluralisation of the head noun of a counted ingredient name. */
+internal object Plural {
+    private val MASS = setOf(
+        "garlic", "salt", "rice", "flour", "butter", "oil", "cheese", "spinach", "sugar", "milk", "cream", "water", "pepper flakes",
+        "pasta", "bread", "meat", "beef", "pork", "chicken", "fish", "broth", "stock", "honey", "ginger", "parsley", "cilantro", "basil",
+        "celery", "lettuce", "broccoli", "cauliflower", "corn", "yogurt", "paprika", "cumin", "vanilla", "seasoning", "sauce", "juice", "zest",
+        "sausage", "bacon", "ham", "steak", "shrimp", "fruit", "dough", "cabbage", "kale", "asparagus", "rosemary", "thyme", "sage", "dill", "mint",
+    )
+    private val IRREGULAR = mapOf("leaf" to "leaves", "loaf" to "loaves", "half" to "halves", "knife" to "knives", "tomato" to "tomatoes",
+        "potato" to "potatoes", "mango" to "mangoes", "avocado" to "avocados", "tortilla" to "tortillas")
+
+    private fun plural(w: String): String {
+        val l = w.lowercase()
+        IRREGULAR[l]?.let { return match(w, it) }
+        return when {
+            l.endsWith("s") || l.endsWith("x") || l.endsWith("ch") || l.endsWith("sh") || l.endsWith("z") -> w + "es"
+            l.endsWith("y") && l.length > 1 && l[l.length - 2] !in "aeiou" -> w.dropLast(1) + "ies"
+            else -> w + "s"
+        }
+    }
+
+    private fun singular(w: String): String {
+        val l = w.lowercase()
+        IRREGULAR.entries.firstOrNull { it.value == l }?.let { return match(w, it.key) }
+        return when {
+            l.length <= 3 || l.endsWith("ss") || l.endsWith("us") -> w
+            l.endsWith("ies") -> w.dropLast(3) + "y"
+            l.endsWith("ches") || l.endsWith("shes") || l.endsWith("xes") || l.endsWith("sses") || l.endsWith("oes") -> w.dropLast(2)
+            l.endsWith("s") -> w.dropLast(1)
+            else -> w
+        }
+    }
+
+    private fun match(orig: String, repl: String) = if (orig.first().isUpperCase()) repl.replaceFirstChar { it.uppercase() } else repl
+
+    fun adjust(name: String, plural: Boolean): String {
+        if (name.isBlank() || name.contains(" or ") || name.contains("/") || name.contains(",")) return name
+        val ws = name.split(" ")
+        val last = ws.last()
+        if (!last.all { it.isLetter() || it == '-' }) return name
+        if (last.lowercase() in MASS || ws.takeLast(2).joinToString(" ").lowercase() in MASS) return name
+        val new = if (plural) {
+            val l = last.lowercase()
+            if (l.endsWith("s") && !l.endsWith("ss") && !l.endsWith("us")) last else plural(last)
+        } else singular(last)
+        return (ws.dropLast(1) + new).joinToString(" ")
+    }
 }

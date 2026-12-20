@@ -33,7 +33,9 @@ class EngineTest {
         assertEquals("2 eggs", Format.ingredient(p("2 eggs")))
         assertEquals("a pinch", Format.measure(p("1 pinch salt")))
         assertEquals("⅓ cup", Format.measure(p("1/3 cup flour")))
-        assertEquals("2", Format.measure(p("2 eggs")))
+        assertEquals("2 eggs", Format.measure(p("2 eggs")))
+        assertEquals("1 medium", Format.measure(p("1 medium onion")))
+        assertEquals("2", Format.measure(p("2 boneless skinless chicken breasts")))
         assertEquals("", Format.measure(p("salt")))
     }
 

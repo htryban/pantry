@@ -112,6 +112,11 @@ class VectorsTest {
         report()
     }
 
+    @Test fun measure() {
+        for (c in cases("measure")) check("measure '${c.str("in")}'", c.str("out"), Format.measure(IngredientParser.parse(c.str("in"))))
+        report()
+    }
+
     @Test fun aisle() {
         for (c in cases("aisle")) check("aisle '${c.str("in")}'", c.str("out"), Grocery.aisle(c.str("in")))
         report()
