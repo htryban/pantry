@@ -1,0 +1,146 @@
+package com.trydent.pantry.ui.settings
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.trydent.pantry.BuildConfig
+import com.trydent.pantry.PantryApp
+import com.trydent.pantry.core.food.UnitSystem
+import com.trydent.pantry.data.SyncState
+import com.trydent.pantry.ui.common.Prefs
+import com.trydent.pantry.ui.dev.AccountBridge
+import com.trydent.pantry.ui.imports.rememberPaprikaImport
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
+
+private fun Context.activity(): Activity? = when (this) { is Activity -> this; is ContextWrapper -> baseContext.activity(); else -> null }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val repo = PantryApp.repo
+    val prefs = remember { Prefs(ctx.applicationContext) }
+    val unit by prefs.unitSystem.collectAsState(UnitSystem.ORIGINAL)
+    val email by AccountBridge.email.collectAsState()
+    val autoBackup by AccountBridge.autoBackup.collectAsState()
+    val sync by repo.syncState.collectAsState()
+    val paprika = rememberPaprikaImport()
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            busy = true
+            message = ctx.contentResolver.openOutputStream(uri)?.use { AccountBridge.exportBackup(ctx, it) } ?: "Could not open the file"
+            if (message == null) message = "Backup saved"
+            busy = false
+        }
+    }
+    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            busy = true
+            message = ctx.contentResolver.openInputStream(uri)?.use { AccountBridge.restoreBackup(ctx, it) } ?: "Could not open the file"
+            if (message == null) message = "Backup restored"
+            busy = false
+        }
+    }
+
+    Column(modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp))
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+
+        Section("Account & sync")
+        if (email == null) {
+            ListItem(
+                headlineContent = { Text("Sign in with Google") },
+                supportingContent = { Text("Sync recipes across your devices using your own Drive. No extra cost.") },
+                leadingContent = { Icon(Icons.Default.AccountCircle, null) },
+                modifier = Modifier.clickable {
+                    ctx.activity()?.let { act -> scope.launch { AccountBridge.signIn(act)?.let { message = it } } }
+                },
+            )
+        } else {
+            ListItem(
+                headlineContent = { Text(email!!) },
+                supportingContent = { Text(when (val s = sync) {
+                    is SyncState.Synced -> "Last synced " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(s.at))
+                    SyncState.Syncing -> "Syncing..."
+                    is SyncState.Error -> "Sync error: ${s.message}"
+                    else -> "Not synced yet"
+                }) },
+                leadingContent = { Icon(Icons.Default.AccountCircle, null) },
+            )
+            ListItem(headlineContent = { Text("Sync now") }, leadingContent = { Icon(Icons.Default.Sync, null) },
+                modifier = Modifier.clickable { repo.requestSync() })
+            ListItem(headlineContent = { Text("Sign out") }, leadingContent = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
+                modifier = Modifier.clickable { scope.launch { AccountBridge.signOut(ctx) } })
+        }
+
+        Section("Recipes")
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Text("Default units", style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(8.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                val opts = listOf(UnitSystem.ORIGINAL to "Original", UnitSystem.US to "US", UnitSystem.METRIC to "Metric")
+                opts.forEachIndexed { i, (s, l) ->
+                    SegmentedButton(unit == s, { scope.launch { prefs.setUnitSystem(s) } }, SegmentedButtonDefaults.itemShape(i, opts.size)) { Text(l) }
+                }
+            }
+        }
+        ListItem(headlineContent = { Text("Manage categories") }, leadingContent = { Icon(Icons.AutoMirrored.Filled.Label, null) },
+            modifier = Modifier.clickable(onClick = onCategories))
+        ListItem(headlineContent = { Text("Import from Paprika") }, supportingContent = { Text("Choose a .paprikarecipes export file") },
+            leadingContent = { Icon(Icons.Default.Restaurant, null) }, modifier = Modifier.clickable { paprika.start() })
+
+        Section("Backup")
+        ListItem(headlineContent = { Text("Export now") }, supportingContent = { Text("Save all recipes to a zip file") },
+            leadingContent = { Icon(Icons.Default.Upload, null) },
+            modifier = Modifier.clickable { export.launch("pantry-${java.time.LocalDate.now()}.zip") })
+        ListItem(headlineContent = { Text("Restore from backup") }, leadingContent = { Icon(Icons.Default.Download, null) },
+            modifier = Modifier.clickable { restore.launch(arrayOf("application/zip", "application/octet-stream")) })
+        ListItem(
+            headlineContent = { Text("Automatic daily backup") },
+            supportingContent = { Text("Documents/Pantry Backups, last 14 kept") },
+            leadingContent = { Icon(Icons.Default.Backup, null) },
+            trailingContent = { Switch(autoBackup, { AccountBridge.setAutoBackup(ctx, it) }) },
+        )
+
+        Section("About")
+        ListItem(headlineContent = { Text("Pantry") }, supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} - GNU GPLv3") },
+            leadingContent = { Icon(Icons.Default.Info, null) })
+        ListItem(headlineContent = { Text("Source code") }, supportingContent = { Text("github.com/trydent/pantry") },
+            leadingContent = { Icon(Icons.Default.Code, null) },
+            modifier = Modifier.clickable {
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/trydent/pantry")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            })
+    }
+    message?.let {
+        AlertDialog(onDismissRequest = { message = null }, text = { Text(it) }, confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } })
+    }
+}
+
+@Composable
+private fun Section(title: String) {
+    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
+}

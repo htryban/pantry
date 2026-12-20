@@ -1,0 +1,112 @@
+package com.trydent.pantry.ui.grocery
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.RemoveShoppingCart
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import com.trydent.pantry.PantryApp
+import com.trydent.pantry.model.GroceryItem
+import kotlinx.coroutines.launch
+
+private val aisleOrder = listOf("Produce", "Meat & Seafood", "Dairy & Eggs", "Bakery", "Pantry", "Spices",
+    "Canned & Jarred", "Frozen", "Beverages", "Other")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GroceryScreen(modifier: Modifier = Modifier) {
+    val repo = PantryApp.repo
+    val scope = rememberCoroutineScope()
+    val items by repo.grocery.collectAsState()
+    var text by remember { mutableStateOf("") }
+    val unchecked = items.filter { !it.checked }.sortedBy { it.order }
+    val checked = items.filter { it.checked }.sortedBy { it.name }
+    val grouped = unchecked.groupBy { it.aisle.ifBlank { "Other" } }
+        .toSortedMap(compareBy({ aisleOrder.indexOf(it).let { i -> if (i < 0) 99 else i } }, { it }))
+
+    fun add() {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        text = ""
+        scope.launch { GroceryOps.addManual(repo, t) }
+    }
+
+    Column(modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Grocery list", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            if (checked.isNotEmpty()) TextButton(onClick = { scope.launch { repo.deleteGroceryItems(checked.map { it.id }) } }) { Text("Clear checked") }
+        }
+        OutlinedTextField(
+            text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), singleLine = true,
+            placeholder = { Text("Add an item, e.g. 2 lemons") },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }),
+            trailingIcon = { IconButton(onClick = ::add, enabled = text.isNotBlank()) { Icon(Icons.Default.Add, "Add item") } },
+        )
+        if (items.isEmpty()) {
+            Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(Icons.Default.ShoppingCart, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(12.dp))
+                Text("Nothing to buy", style = MaterialTheme.typography.titleLarge)
+                Text("Add ingredients from any recipe, or type an item above.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            grouped.forEach { (aisle, list) ->
+                item(key = "h-$aisle") {
+                    Text(aisle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 2.dp))
+                }
+                items(list, key = { it.id }) { g -> GroceryRow(g, { scope.launch { repo.saveGroceryItems(listOf(g.copy(checked = it))) } }, { scope.launch { repo.deleteGroceryItems(listOf(g.id)) } }) }
+            }
+            if (checked.isNotEmpty()) {
+                item(key = "h-done") {
+                    Text("In the cart", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 2.dp))
+                }
+                items(checked, key = { it.id }) { g -> GroceryRow(g, { scope.launch { repo.saveGroceryItems(listOf(g.copy(checked = it))) } }, { scope.launch { repo.deleteGroceryItems(listOf(g.id)) } }) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GroceryRow(g: GroceryItem, onChecked: (Boolean) -> Unit, onDelete: () -> Unit) {
+    val state = rememberSwipeToDismissBoxState(confirmValueChange = {
+        if (it != SwipeToDismissBoxValue.Settled) { onDelete(); true } else false
+    })
+    SwipeToDismissBox(
+        state,
+        backgroundContent = {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp),
+                contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) {
+                Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        },
+    ) {
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).heightIn(min = 52.dp)
+                .clickable { onChecked(!g.checked) }.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(g.checked, null, Modifier.padding(horizontal = 8.dp))
+            Text(g.text, style = MaterialTheme.typography.bodyLarge,
+                textDecoration = if (g.checked) TextDecoration.LineThrough else null,
+                color = if (g.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
