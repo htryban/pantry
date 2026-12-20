@@ -40,7 +40,10 @@ internal object FormatImpl {
 
     fun unitName(u: FoodUnit, a: Amount) = if (a.max > 1.0 + 1e-9) u.plural else u.singular
 
-    fun measure(p: ParsedIngredient): String {
+    fun measure(p: ParsedIngredient, system: UnitSystem = UnitSystem.ORIGINAL): String =
+        MincedEquivalent.of(p, system) ?: rawMeasure(p)
+
+    fun rawMeasure(p: ParsedIngredient): String {
         val a = p.amount ?: return ""
         val u = p.unit ?: return countMeasure(p, a)
         if ((u.id == "pinch" || u.id == "dash") && !a.isRange && abs(a.min - 1.0) < 1e-9) return "a ${u.singular}"
@@ -57,15 +60,20 @@ internal object FormatImpl {
         return if (words.size <= 2) "$n ${words.joinToString(" ")}" else n
     }
 
-    fun ingredient(p: ParsedIngredient): String {
+    fun ingredient(p: ParsedIngredient, system: UnitSystem = UnitSystem.ORIGINAL): String {
         if (p.isHeader) return p.name
         val a = p.amount
-        val m = if (a != null && p.unit != null && (p.unit.id == "pinch" || p.unit.id == "dash")) amountFor(a, p.unit) + " " + unitName(p.unit, a) else if (a != null && p.unit == null) amount(a) else measure(p)
+        val m = if (a != null && p.unit != null && (p.unit.id == "pinch" || p.unit.id == "dash")) amountFor(a, p.unit) + " " + unitName(p.unit, a) else if (a != null && p.unit == null) amount(a) else rawMeasure(p)
         val sb = StringBuilder(m)
         if (p.name.isNotBlank()) { if (sb.isNotEmpty()) sb.append(' '); sb.append(p.name) }
         if (p.note.isNotBlank()) {
             if (sb.isNotEmpty()) sb.append(if (p.note.startsWith("(")) " " else ", ")
             sb.append(p.note)
+        }
+        MincedEquivalent.of(p, system)?.let { eq ->
+            val saysMinced = p.note.contains("minced", true) || p.name.contains("minced", true)
+            if (sb.isNotEmpty()) sb.append(' ')
+            sb.append('(').append(if (saysMinced) eq.removeSuffix(" minced") else eq).append(')')
         }
         return sb.toString()
     }

@@ -15,7 +15,7 @@ class RecipeView(
 ) {
     val parsed: List<ParsedIngredient> = recipe.ingredients.map { FoodSafe.parse(it) }
     val scaled: List<ParsedIngredient> = parsed.map { FoodSafe.scale(it, factor, system) }
-    val ingredientTexts: List<String> = scaled.map { FoodSafe.text(it) }
+    val ingredientTexts: List<String> = scaled.map { FoodSafe.text(it, system) }
     private val mentions: List<List<StepMention>> = FoodSafe.annotate(recipe.directions, parsed)
     val steps: List<StepRender> = recipe.directions.mapIndexed { i, s -> buildStep(i, s) }
 
@@ -52,7 +52,7 @@ class RecipeView(
             sb.append(text, m.start, m.end)
             cursor = m.end
             if (m.ingredientIndex in wanted && used.add(m.ingredientIndex)) {
-                val meas = FoodSafe.measure(scaled[m.ingredientIndex])
+                val meas = FoodSafe.measure(scaled[m.ingredientIndex], system)
                 if (meas.isNotBlank()) {
                     sb.append(' ')
                     val s = sb.length
@@ -64,7 +64,7 @@ class RecipeView(
         sb.append(FoodSafe.scaleStep(text.substring(cursor), factor, system))
         // manual links without a matched mention: append at the end
         for (ing in wanted.filter { it !in used }) {
-            val meas = FoodSafe.measure(scaled[ing])
+            val meas = FoodSafe.measure(scaled[ing], system)
             if (meas.isBlank()) continue
             val nm = parsed[ing].name.ifBlank { parsed[ing].raw }
             sb.append(' ')

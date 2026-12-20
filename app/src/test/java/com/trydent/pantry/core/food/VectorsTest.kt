@@ -54,7 +54,7 @@ class VectorsTest {
     @Test fun scale() {
         for (c in cases("scale")) {
             val p = IngredientParser.parse(c.str("in"))
-            val r = Format.ingredient(Scaler.scale(p, c.getValue("factor").jsonPrimitive.double, sys(c.str("system"))))
+            val r = Format.ingredient(Scaler.scale(p, c.getValue("factor").jsonPrimitive.double, sys(c.str("system"))), sys(c.str("system")))
             check("scale '${c.str("in")}' x${c["factor"]} ${c["system"]}", c.str("out"), r)
         }
         report()

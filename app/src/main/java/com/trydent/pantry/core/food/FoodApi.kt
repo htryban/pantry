@@ -55,9 +55,9 @@ object Format {
     /** 0.333 -> "⅓", 1.5 -> "1 ½", 2.0 -> "2", 0.1 -> "0.1"; ranges "2–3". */
     fun amount(amount: Amount): String = FormatImpl.amount(amount)
     /** "⅓ cup all-purpose flour, sifted" (amount + unit with right plural + name + note). */
-    fun ingredient(p: ParsedIngredient): String = FormatImpl.ingredient(p)
+    fun ingredient(p: ParsedIngredient, system: UnitSystem = UnitSystem.ORIGINAL): String = FormatImpl.ingredient(p, system)
     /** Just the measure part, for step annotations: "⅓ cup", "2 eggs" -> "2", "a pinch". Empty if no amount. */
-    fun measure(p: ParsedIngredient): String = FormatImpl.measure(p)
+    fun measure(p: ParsedIngredient, system: UnitSystem = UnitSystem.ORIGINAL): String = FormatImpl.measure(p, system)
 }
 
 object Servings {

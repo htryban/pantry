@@ -1,5 +1,5 @@
 {
- "_doc": "Shared test vectors for the Pantry food engine (Kotlin core/food and web/js/food.js). Every top-level key except _doc is a list of cases; an implementation must satisfy all of them.\nparse: {in, header?, amount?, unit?, name?, note?}  - IngredientParser.parse(in). Only the fields present are checked. amount is null (no amount) or [min,max] (numbers, compared with 1e-4 tolerance); unit is a unit id (\"cup\",\"tbsp\",\"tsp\",\"floz\",\"pint\",\"quart\",\"gallon\",\"ml\",\"l\",\"oz\",\"lb\",\"g\",\"kg\",\"pinch\",\"dash\",\"clove\",\"can\",\"jar\",\"package\",\"stick\",\"slice\",\"bunch\",\"sprig\",\"head\",\"stalk\",\"handful\",\"bottle\",\"bag\",\"box\",\"strip\",\"piece\") or null; header is true for section headers (name holds the header text).\nformat: {amount:[min,max], out}  - Format.amount.\nscale: {in, factor, system, out}  - parse(in), Scaler.scale(factor, system) (system is ORIGINAL|US|METRIC), then Format.ingredient == out.\nservings: {in, out}  - Servings.parse; out is a number or null.\ndurations: {in, spans:[{text,min,max,label}]}  - DurationFinder.find; text is the matched substring of in (start..end), min/max are seconds, label is the display label.\nstepScale: {in, factor, system, out}  - StepScaler.scale.\nannotate: {ingredients:[lines], steps:[...], out:[[{ing,text,full}]...]}  - one list per step; text is the substring step[start..end]; mentions sorted by start.\ngrocery: {in:[ingredient lines], out:[strings]}  - parse each, Grocery.merge, then Format.ingredient of each result.\naisle: {in, out}  - Grocery.aisle(in).\nmeasure: {in, out}  - Format.measure(parse(in)).",
+ "_doc": "Shared test vectors for the Pantry food engine (Kotlin core/food and web/js/food.js). Every top-level key except _doc is a list of cases; an implementation must satisfy all of them.\nparse: {in, header?, amount?, unit?, name?, note?}  - IngredientParser.parse(in). Only the fields present are checked. amount is null (no amount) or [min,max] (numbers, compared with 1e-4 tolerance); unit is a unit id (\"cup\",\"tbsp\",\"tsp\",\"floz\",\"pint\",\"quart\",\"gallon\",\"ml\",\"l\",\"oz\",\"lb\",\"g\",\"kg\",\"pinch\",\"dash\",\"clove\",\"can\",\"jar\",\"package\",\"stick\",\"slice\",\"bunch\",\"sprig\",\"head\",\"stalk\",\"handful\",\"bottle\",\"bag\",\"box\",\"strip\",\"piece\") or null; header is true for section headers (name holds the header text).\nformat: {amount:[min,max], out}  - Format.amount.\nscale: {in, factor, system, out}  - parse(in), Scaler.scale(factor, system) (system is ORIGINAL|US|METRIC), then Format.ingredient == out.\nservings: {in, out}  - Servings.parse; out is a number or null.\ndurations: {in, spans:[{text,min,max,label}]}  - DurationFinder.find; text is the matched substring of in (start..end), min/max are seconds, label is the display label.\nstepScale: {in, factor, system, out}  - StepScaler.scale.\nannotate: {ingredients:[lines], steps:[...], out:[[{ing,text,full}]...]}  - one list per step; text is the substring step[start..end]; mentions sorted by start.\ngrocery: {in:[ingredient lines], out:[strings]}  - parse each, Grocery.merge, then Format.ingredient of each result.\naisle: {in, out}  - Grocery.aisle(in).\nmeasure: {in, out}  - Format.measure(parse(in)).\nscale note: Format.ingredient takes the same system as the scale case (only affects the minced-garlic equivalent, which is expressed in ml for METRIC). measure cases use the default ORIGINAL system. Garlic counted in cloves also yields '(x tbsp minced)' / measure 'x tbsp minced' (1 tsp per medium clove, small x0.5, large x1.5) unless the garlic is whole/smashed/halved/sliced/roasted/head/bulb/powder/salt/paste/granulated.",
  "parse": [
   {
    "in": "1/3 cup all-purpose flour, sifted",
@@ -686,7 +686,7 @@
    "in": "3 cloves garlic",
    "factor": 0.5,
    "system": "ORIGINAL",
-   "out": "1 ½ cloves garlic"
+   "out": "1 ½ cloves garlic (1 ½ tsp minced)"
   },
   {
    "in": "Salt",
@@ -795,6 +795,102 @@
    "factor": 1.3333333,
    "system": "ORIGINAL",
    "out": "1 ½ onions"
+  },
+  {
+   "in": "5 cloves garlic, minced",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "5 cloves garlic, minced (1 ⅔ tbsp)"
+  },
+  {
+   "in": "5 cloves garlic, minced",
+   "factor": 1,
+   "system": "US",
+   "out": "5 cloves garlic, minced (1 ⅔ tbsp)"
+  },
+  {
+   "in": "5 cloves garlic, minced",
+   "factor": 1,
+   "system": "METRIC",
+   "out": "5 cloves garlic, minced (25 ml)"
+  },
+  {
+   "in": "5 cloves garlic, minced",
+   "factor": 2,
+   "system": "US",
+   "out": "10 cloves garlic, minced (3 ⅓ tbsp)"
+  },
+  {
+   "in": "3 garlic cloves",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "3 garlic cloves (1 tbsp minced)"
+  },
+  {
+   "in": "4 cloves of garlic",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "4 cloves garlic (1 ⅓ tbsp minced)"
+  },
+  {
+   "in": "2 large cloves garlic, finely chopped",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "2 large cloves garlic, finely chopped (1 tbsp minced)"
+  },
+  {
+   "in": "2 small cloves garlic",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "2 small cloves garlic (1 tsp minced)"
+  },
+  {
+   "in": "1 clove garlic",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "1 clove garlic (1 tsp minced)"
+  },
+  {
+   "in": "4 cloves garlic, smashed",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "8 cloves garlic, smashed"
+  },
+  {
+   "in": "1 head garlic",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 heads garlic"
+  },
+  {
+   "in": "3 cloves garlic, sliced",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "3 cloves garlic, sliced"
+  },
+  {
+   "in": "2 cloves garlic, halved",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "2 cloves garlic, halved"
+  },
+  {
+   "in": "4 cloves garlic, roasted",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "4 cloves garlic, roasted"
+  },
+  {
+   "in": "1 tsp garlic powder",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 tsp garlic powder"
+  },
+  {
+   "in": "2 cloves ginger",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "2 cloves ginger"
   }
  ],
  "servings": [
@@ -1460,7 +1556,7 @@
     "1 clove garlic, minced"
    ],
    "out": [
-    "3 cloves garlic"
+    "3 cloves garlic (1 tbsp minced)"
    ]
   },
   {
@@ -1638,6 +1734,38 @@
   {
    "in": "salt",
    "out": ""
+  },
+  {
+   "in": "5 cloves garlic, minced",
+   "out": "1 ⅔ tbsp minced"
+  },
+  {
+   "in": "2 cloves garlic",
+   "out": "2 tsp minced"
+  },
+  {
+   "in": "3 garlic cloves",
+   "out": "1 tbsp minced"
+  },
+  {
+   "in": "2 large cloves garlic",
+   "out": "1 tbsp minced"
+  },
+  {
+   "in": "4 cloves garlic, smashed",
+   "out": "4 cloves"
+  },
+  {
+   "in": "1 head garlic",
+   "out": "1 head"
+  },
+  {
+   "in": "1 tbsp minced garlic",
+   "out": "1 tbsp"
+  },
+  {
+   "in": "1/2 tsp garlic powder",
+   "out": "½ tsp"
   }
  ]
 }

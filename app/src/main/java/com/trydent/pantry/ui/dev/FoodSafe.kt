@@ -26,10 +26,10 @@ object FoodSafe {
     fun scale(p: ParsedIngredient, factor: Double, system: UnitSystem): ParsedIngredient =
         if (p.isHeader) p else runCatching { Scaler.scale(p, factor, system) }.getOrDefault(p)
 
-    fun text(p: ParsedIngredient): String =
-        if (p.isHeader) headerText(p.raw) else runCatching { Format.ingredient(p) }.getOrDefault(p.raw)
+    fun text(p: ParsedIngredient, system: UnitSystem = UnitSystem.ORIGINAL): String =
+        if (p.isHeader) headerText(p.raw) else runCatching { Format.ingredient(p, system) }.getOrDefault(p.raw)
 
-    fun measure(p: ParsedIngredient): String = runCatching { Format.measure(p) }.getOrDefault("")
+    fun measure(p: ParsedIngredient, system: UnitSystem = UnitSystem.ORIGINAL): String = runCatching { Format.measure(p, system) }.getOrDefault("")
 
     fun servings(text: String): Double? = runCatching { Servings.parse(text) }.getOrNull()
 
