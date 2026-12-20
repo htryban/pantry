@@ -1,7 +1,7 @@
 // Pantry food engine: a line-for-line port of the Kotlin engine so results match the Android app.
 // Ported from app/src/main/java/com/trydent/pantry/core/food/:
 //   FoodApi.kt (types, public objects), Parser.kt (Headers, IngredientParserImpl), Units.kt (Units, Num),
-//   Scale.kt (Tidy, ScalerImpl, Plural), FormatImpl.kt (FormatImpl, ServingsImpl), StepScale.kt (StepScalerImpl),
+//   Minced.kt (MincedEquivalent), Scale.kt (Tidy, ScalerImpl, Plural), FormatImpl.kt (FormatImpl, ServingsImpl), StepScale.kt (StepScalerImpl),
 //   Annotate.kt (AnnotatorImpl), Durations.kt (DurationImpl), GroceryImpl.kt (GroceryImpl).
 // Same function names and order as the Kotlin so the two can be diffed. Verified by test/food.test.mjs
 // against fixtures/food-vectors.json (shared with the Kotlin VectorsTest).
@@ -560,6 +560,40 @@ const Plural = (() => {
   return { adjust };
 })();
 
+// ------------------------------------------------------------------ Minced.kt
+/** 1 medium garlic clove is about 1 tsp minced. Small cloves count half, large cloves one and a half. */
+const MINCED_TSP_PER_CLOVE = 1.0;
+
+/** Volume equivalents for counted ingredients used chopped/minced (only garlic for now). */
+const MincedEquivalent = (() => {
+  const SKIP = new Set(["whole", "smashed", "halved", "sliced", "roasted", "head", "heads", "bulb", "bulbs", "powder", "salt", "paste", "granulated", "flakes"]);
+  const words = (s) => s.toLowerCase().match(/[a-z]+/g) ?? [];
+  const tokens = (p) => words(p.name + " " + p.note);
+  const RULES = [{
+    matches: (p) => {
+      const t = tokens(p);
+      const nameT = words(p.name);
+      const cloves = (p.unit ? p.unit.id : null) === "clove" || nameT.some((x) => x === "clove" || x === "cloves");
+      return cloves && nameT.includes("garlic") && !t.some((x) => SKIP.has(x)) && !/crushed whole|peeled whole/i.test(p.note);
+    },
+    tspPerCount: (p) => { const t = tokens(p); return MINCED_TSP_PER_CLOVE * (t.includes("small") ? 0.5 : t.includes("large") ? 1.5 : 1.0); },
+  }];
+
+  /** The minced amount ("1 ⅔ tbsp minced") for p in system, or null when not applicable. */
+  function of(p, system) {
+    const a = p.amount;
+    if (a == null) return null;
+    if (p.isHeader) return null;
+    const rule = RULES.find((r) => r.matches(p));
+    if (!rule) return null;
+    const per = rule.tspPerCount(p) * Units.TSP.toBase;
+    const [q, u] = Tidy.express(a.min * per, a.max * per, Dimension.VOLUME, system === UnitSystem.METRIC, Units.TSP);
+    const q2 = q.max - q.min < 1e-9 ? new Amount(q.min) : q;
+    return FormatImpl.amountFor(q2, u) + " " + FormatImpl.unitName(u, q2) + " minced";
+  }
+  return { of };
+})();
+
 // ------------------------------------------------------------------ FormatImpl.kt
 const FormatImpl = (() => {
   const FR = [[0.125, "⅛"], [0.25, "¼"], [1.0 / 3, "⅓"], [0.375, "⅜"], [0.5, "½"], [0.625, "⅝"], [2.0 / 3, "⅔"], [0.75, "¾"], [0.875, "⅞"]];
@@ -600,7 +634,11 @@ const FormatImpl = (() => {
     return words.length <= 2 ? `${n} ${words.join(" ")}` : n;
   }
 
-  function measure(p) {
+  function measure(p, system = UnitSystem.ORIGINAL) {
+    return MincedEquivalent.of(p, system) ?? rawMeasure(p);
+  }
+
+  function rawMeasure(p) {
     const a = p.amount;
     if (a == null) return "";
     const u = p.unit;
@@ -609,20 +647,26 @@ const FormatImpl = (() => {
     return amountFor(a, u) + " " + unitName(u, a);
   }
 
-  function ingredient(p) {
+  function ingredient(p, system = UnitSystem.ORIGINAL) {
     if (p.isHeader) return p.name;
     const a = p.amount;
     const m = a != null && p.unit != null && (p.unit.id === "pinch" || p.unit.id === "dash")
-      ? amountFor(a, p.unit) + " " + unitName(p.unit, a) : a != null && p.unit == null ? amount(a) : measure(p);
+      ? amountFor(a, p.unit) + " " + unitName(p.unit, a) : a != null && p.unit == null ? amount(a) : rawMeasure(p);
     let sb = m;
     if (p.name.trim().length > 0) { if (sb.length > 0) sb += " "; sb += p.name; }
     if (p.note.trim().length > 0) {
       if (sb.length > 0) sb += p.note.startsWith("(") ? " " : ", ";
       sb += p.note;
     }
+    const eq = MincedEquivalent.of(p, system);
+    if (eq != null) {
+      const saysMinced = /minced/i.test(p.note) || /minced/i.test(p.name);
+      if (sb.length > 0) sb += " ";
+      sb += "(" + (saysMinced ? eq.replace(/ minced$/, "") : eq) + ")";
+    }
     return sb;
   }
-  return { number, amountFor, amount, unitName, measure, ingredient };
+  return { number, amountFor, amount, unitName, measure, rawMeasure, ingredient };
 })();
 
 const ServingsImpl = (() => {
@@ -1125,8 +1169,9 @@ export const IngredientParser = { parse: (line) => IngredientParserImpl.parse(li
 export const Scaler = { scale: (ing, factor, system) => ScalerImpl.scale(ing, factor, system) };
 export const Format = {
   amount: (a) => FormatImpl.amount(a),
-  ingredient: (p) => FormatImpl.ingredient(p),
-  measure: (p) => FormatImpl.measure(p),
+  ingredient: (p, system = UnitSystem.ORIGINAL) => FormatImpl.ingredient(p, system),
+  measure: (p, system = UnitSystem.ORIGINAL) => FormatImpl.measure(p, system),
+  rawMeasure: (p) => FormatImpl.rawMeasure(p),
 };
 export const Servings = { parse: (text) => ServingsImpl.parse(text) };
 export const StepAnnotator = { annotate: (steps, ings) => AnnotatorImpl.annotate(steps, ings) };

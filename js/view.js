@@ -6,7 +6,7 @@ export class RecipeView {
     this.recipe = recipe; this.factor = factor; this.system = system;
     this.parsed = recipe.ingredients.map((l) => IngredientParser.parse(l));
     this.scaled = this.parsed.map((p) => (p.isHeader ? p : Scaler.scale(p, factor, system)));
-    this.ingredientTexts = this.scaled.map((p) => (p.isHeader ? p.name : Format.ingredient(p)));
+    this.ingredientTexts = this.scaled.map((p) => (p.isHeader ? p.name : Format.ingredient(p, system)));
     this.mentions = StepAnnotator.annotate(recipe.directions, this.parsed);
     this.steps = recipe.directions.map((s, i) => this.#buildStep(i, s));
   }
@@ -41,7 +41,7 @@ export class RecipeView {
       cursor = m.end;
       if (wanted.has(m.ingredientIndex) && !used.has(m.ingredientIndex)) {
         used.add(m.ingredientIndex);
-        const meas = Format.measure(this.scaled[m.ingredientIndex]);
+        const meas = Format.measure(this.scaled[m.ingredientIndex], this.system);
         if (meas.trim()) { sb += " "; const s = sb.length; sb += "(" + meas + ")"; notes.push([s, sb.length]); }
       }
     }
@@ -49,7 +49,7 @@ export class RecipeView {
     // manual links without a matched mention: append at the end
     for (const ing of wanted) {
       if (used.has(ing)) continue;
-      const meas = Format.measure(this.scaled[ing]);
+      const meas = Format.measure(this.scaled[ing], this.system);
       if (!meas.trim()) continue;
       const nm = this.parsed[ing].name.trim() || this.parsed[ing].raw;
       sb += " "; const s = sb.length; sb += "(" + meas + " " + nm + ")"; notes.push([s, sb.length]);
