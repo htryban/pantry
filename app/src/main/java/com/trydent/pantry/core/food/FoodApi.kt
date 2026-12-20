@@ -39,7 +39,7 @@ data class ParsedIngredient(
 )
 
 object IngredientParser {
-    fun parse(line: String): ParsedIngredient = TODO()
+    fun parse(line: String): ParsedIngredient = IngredientParserImpl.parse(line)
 }
 
 object Scaler {
@@ -47,21 +47,22 @@ object Scaler {
      * Scale by [factor] and express in [system], tidying units (e.g. 3 tsp -> 1 tbsp, 0.0625 cup -> 1 tbsp,
      * 1000 g -> 1 kg; never "0.33 cups" when "⅓ cup" fits; rounds to kitchen-friendly fractions).
      */
-    fun scale(ingredient: ParsedIngredient, factor: Double, system: UnitSystem): ParsedIngredient = TODO()
+    fun scale(ingredient: ParsedIngredient, factor: Double, system: UnitSystem): ParsedIngredient =
+        ScalerImpl.scale(ingredient, factor, system)
 }
 
 object Format {
     /** 0.333 -> "⅓", 1.5 -> "1 ½", 2.0 -> "2", 0.1 -> "0.1"; ranges "2–3". */
-    fun amount(amount: Amount): String = TODO()
+    fun amount(amount: Amount): String = FormatImpl.amount(amount)
     /** "⅓ cup all-purpose flour, sifted" (amount + unit with right plural + name + note). */
-    fun ingredient(p: ParsedIngredient): String = TODO()
+    fun ingredient(p: ParsedIngredient): String = FormatImpl.ingredient(p)
     /** Just the measure part, for step annotations: "⅓ cup", "2 eggs" -> "2", "a pinch". Empty if no amount. */
-    fun measure(p: ParsedIngredient): String = TODO()
+    fun measure(p: ParsedIngredient): String = FormatImpl.measure(p)
 }
 
 object Servings {
     /** "Serves 4-6" -> 4.0 (lower bound), "12 cookies" -> 12.0, "" -> null. */
-    fun parse(text: String): Double? = TODO()
+    fun parse(text: String): Double? = ServingsImpl.parse(text)
 }
 
 /** Where an ingredient is referred to inside a direction step. */
@@ -77,26 +78,27 @@ data class StepMention(
 
 object StepAnnotator {
     /** For each step, the ingredient mentions found. Header lines yield empty lists. */
-    fun annotate(steps: List<String>, ingredients: List<ParsedIngredient>): List<List<StepMention>> = TODO()
+    fun annotate(steps: List<String>, ingredients: List<ParsedIngredient>): List<List<StepMention>> =
+        AnnotatorImpl.annotate(steps, ingredients)
 }
 
 object StepScaler {
     /** Scales explicit quantities written inside a step ("add 2 cups water" -> "add 4 cups water" at 2x),
      *  leaving times, temperatures, pan sizes and step numbers alone. */
-    fun scale(step: String, factor: Double, system: UnitSystem): String = TODO()
+    fun scale(step: String, factor: Double, system: UnitSystem): String = StepScalerImpl.scale(step, factor, system)
 }
 
 data class TimerSpan(val start: Int, val end: Int, val minSeconds: Int, val maxSeconds: Int, val label: String)
 
 object DurationFinder {
     /** "Bake 25-30 minutes", "simmer for 1 hour 15 min", "rest 10 mins" -> spans. Ignores "minute rice" etc. */
-    fun find(step: String): List<TimerSpan> = TODO()
+    fun find(step: String): List<TimerSpan> = DurationImpl.find(step)
 }
 
 object Grocery {
     /** Merge ingredients (already scaled) into grocery lines: same name + compatible dimension add up. */
-    fun merge(items: List<ParsedIngredient>): List<ParsedIngredient> = TODO()
+    fun merge(items: List<ParsedIngredient>): List<ParsedIngredient> = GroceryImpl.merge(items)
     /** Store aisle guess by keyword: Produce, Meat & Seafood, Dairy & Eggs, Bakery, Pantry, Spices,
      *  Frozen, Canned & Jarred, Beverages, Other. */
-    fun aisle(name: String): String = TODO()
+    fun aisle(name: String): String = GroceryImpl.aisle(name)
 }

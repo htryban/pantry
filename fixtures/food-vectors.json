@@ -1,0 +1,1482 @@
+{
+ "_doc": "Shared test vectors for the Pantry food engine (Kotlin core/food and web/js/food.js). Every top-level key except _doc is a list of cases; an implementation must satisfy all of them.\nparse: {in, header?, amount?, unit?, name?, note?}  - IngredientParser.parse(in). Only the fields present are checked. amount is null (no amount) or [min,max] (numbers, compared with 1e-4 tolerance); unit is a unit id (\"cup\",\"tbsp\",\"tsp\",\"floz\",\"pint\",\"quart\",\"gallon\",\"ml\",\"l\",\"oz\",\"lb\",\"g\",\"kg\",\"pinch\",\"dash\",\"clove\",\"can\",\"jar\",\"package\",\"stick\",\"slice\",\"bunch\",\"sprig\",\"head\",\"stalk\",\"handful\",\"bottle\",\"bag\",\"box\",\"strip\",\"piece\") or null; header is true for section headers (name holds the header text).\nformat: {amount:[min,max], out}  - Format.amount.\nscale: {in, factor, system, out}  - parse(in), Scaler.scale(factor, system) (system is ORIGINAL|US|METRIC), then Format.ingredient == out.\nservings: {in, out}  - Servings.parse; out is a number or null.\ndurations: {in, spans:[{text,min,max,label}]}  - DurationFinder.find; text is the matched substring of in (start..end), min/max are seconds, label is the display label.\nstepScale: {in, factor, system, out}  - StepScaler.scale.\nannotate: {ingredients:[lines], steps:[...], out:[[{ing,text,full}]...]}  - one list per step; text is the substring step[start..end]; mentions sorted by start.\ngrocery: {in:[ingredient lines], out:[strings]}  - parse each, Grocery.merge, then Format.ingredient of each result.\naisle: {in, out}  - Grocery.aisle(in).",
+ "parse": [
+  {
+   "in": "1/3 cup all-purpose flour, sifted",
+   "amount": [
+    0.3333333333,
+    0.3333333333
+   ],
+   "unit": "cup",
+   "name": "all-purpose flour",
+   "note": "sifted"
+  },
+  {
+   "in": "1 1/2 cups sugar",
+   "amount": [
+    1.5,
+    1.5
+   ],
+   "unit": "cup",
+   "name": "sugar",
+   "note": ""
+  },
+  {
+   "in": "1½ cups milk",
+   "amount": [
+    1.5,
+    1.5
+   ],
+   "unit": "cup",
+   "name": "milk"
+  },
+  {
+   "in": "1 ½ tsp salt",
+   "amount": [
+    1.5,
+    1.5
+   ],
+   "unit": "tsp",
+   "name": "salt"
+  },
+  {
+   "in": "¾ cup water",
+   "amount": [
+    0.75,
+    0.75
+   ],
+   "unit": "cup",
+   "name": "water"
+  },
+  {
+   "in": "0.5 cup cream",
+   "amount": [
+    0.5,
+    0.5
+   ],
+   "unit": "cup",
+   "name": "cream"
+  },
+  {
+   "in": "2-3 tablespoons olive oil",
+   "amount": [
+    2,
+    3
+   ],
+   "unit": "tbsp",
+   "name": "olive oil"
+  },
+  {
+   "in": "2 to 3 cloves garlic, minced",
+   "amount": [
+    2,
+    3
+   ],
+   "unit": "clove",
+   "name": "garlic",
+   "note": "minced"
+  },
+  {
+   "in": "2–3 eggs",
+   "amount": [
+    2,
+    3
+   ],
+   "unit": null,
+   "name": "eggs"
+  },
+  {
+   "in": "¼-1/2 cup cream",
+   "amount": [
+    0.25,
+    0.5
+   ],
+   "unit": "cup",
+   "name": "cream"
+  },
+  {
+   "in": "a pinch of salt",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "pinch",
+   "name": "salt"
+  },
+  {
+   "in": "an onion, diced",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": null,
+   "name": "onion",
+   "note": "diced"
+  },
+  {
+   "in": "1 jar (8 ounce) sun-dried tomatoes",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "jar",
+   "name": "sun-dried tomatoes",
+   "note": "(8 ounce)"
+  },
+  {
+   "in": "2 (14 ounce) cans diced tomatoes",
+   "amount": [
+    2,
+    2
+   ],
+   "unit": "can",
+   "name": "diced tomatoes",
+   "note": "(14 ounce)"
+  },
+  {
+   "in": "4 teaspoons of Italian seasoning",
+   "amount": [
+    4,
+    4
+   ],
+   "unit": "tsp",
+   "name": "Italian seasoning"
+  },
+  {
+   "in": "Salt",
+   "amount": null,
+   "unit": null,
+   "name": "Salt"
+  },
+  {
+   "in": "kosher salt and black pepper",
+   "amount": null,
+   "name": "kosher salt and black pepper"
+  },
+  {
+   "in": "Salt and pepper to taste",
+   "amount": null,
+   "name": "Salt and pepper",
+   "note": "to taste"
+  },
+  {
+   "in": "red pepper flakes",
+   "amount": null,
+   "name": "red pepper flakes"
+  },
+  {
+   "in": "FOR THE SAUCE",
+   "header": true,
+   "name": "FOR THE SAUCE"
+  },
+  {
+   "in": "For the sauce:",
+   "header": true,
+   "name": "For the sauce"
+  },
+  {
+   "in": "## Topping ##",
+   "header": true,
+   "name": "Topping"
+  },
+  {
+   "in": "1 lb. ground beef",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "lb",
+   "name": "ground beef"
+  },
+  {
+   "in": "2 T butter",
+   "amount": [
+    2,
+    2
+   ],
+   "unit": "tbsp",
+   "name": "butter"
+  },
+  {
+   "in": "2 t vanilla",
+   "amount": [
+    2,
+    2
+   ],
+   "unit": "tsp",
+   "name": "vanilla"
+  },
+  {
+   "in": "1 Tbs oil",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "tbsp",
+   "name": "oil"
+  },
+  {
+   "in": "250g flour",
+   "amount": [
+    250,
+    250
+   ],
+   "unit": "g",
+   "name": "flour"
+  },
+  {
+   "in": "1.5 kg potatoes",
+   "amount": [
+    1.5,
+    1.5
+   ],
+   "unit": "kg",
+   "name": "potatoes"
+  },
+  {
+   "in": "500 ml stock",
+   "amount": [
+    500,
+    500
+   ],
+   "unit": "ml",
+   "name": "stock"
+  },
+  {
+   "in": "1 medium onion, diced",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": null,
+   "name": "medium onion",
+   "note": "diced"
+  },
+  {
+   "in": "1 cup (packed) brown sugar",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "cup",
+   "name": "brown sugar",
+   "note": "(packed)"
+  },
+  {
+   "in": "1 tablespoon (20g) gochujang",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "tbsp",
+   "name": "gochujang",
+   "note": "(20g)"
+  },
+  {
+   "in": "½ cup grated parmesan (optional)",
+   "amount": [
+    0.5,
+    0.5
+   ],
+   "unit": "cup",
+   "name": "grated parmesan",
+   "note": "(optional)"
+  },
+  {
+   "in": "- 1 tbsp honey",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "tbsp",
+   "name": "honey"
+  },
+  {
+   "in": "* 2 eggs",
+   "amount": [
+    2,
+    2
+   ],
+   "unit": null,
+   "name": "eggs"
+  },
+  {
+   "in": "1 fl oz vodka",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "floz",
+   "name": "vodka"
+  },
+  {
+   "in": "3/4 lb chicken thighs",
+   "amount": [
+    0.75,
+    0.75
+   ],
+   "unit": "lb",
+   "name": "chicken thighs"
+  },
+  {
+   "in": "2 sprigs fresh thyme",
+   "amount": [
+    2,
+    2
+   ],
+   "unit": "sprig",
+   "name": "fresh thyme"
+  },
+  {
+   "in": "1 pound boneless skinless chicken breasts, cubed",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "lb",
+   "name": "boneless skinless chicken breasts",
+   "note": "cubed"
+  },
+  {
+   "in": "1 tablespoon extra-virgin olive oil, plus more as needed",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "tbsp",
+   "name": "extra-virgin olive oil",
+   "note": "plus more as needed"
+  },
+  {
+   "in": "11/2 pounds shrimp",
+   "amount": [
+    1.5,
+    1.5
+   ],
+   "unit": "lb",
+   "name": "shrimp"
+  },
+  {
+   "in": "2.8-oz. chocolate bars, chopped",
+   "amount": [
+    2.8,
+    2.8
+   ],
+   "unit": "oz",
+   "name": "chocolate bars",
+   "note": "chopped"
+  },
+  {
+   "in": "5 strips bacon cooked and diced",
+   "amount": [
+    5,
+    5
+   ],
+   "unit": "strip",
+   "name": "bacon"
+  },
+  {
+   "in": "Pinch of red pepper flakes",
+   "amount": [
+    1,
+    1
+   ],
+   "unit": "pinch",
+   "name": "red pepper flakes"
+  },
+  {
+   "in": "Parmesan cheese optional",
+   "amount": null,
+   "name": "Parmesan cheese",
+   "note": "optional"
+  }
+ ],
+ "format": [
+  {
+   "amount": [
+    0.3333333333,
+    0.3333333333
+   ],
+   "out": "⅓"
+  },
+  {
+   "amount": [
+    0.5,
+    0.5
+   ],
+   "out": "½"
+  },
+  {
+   "amount": [
+    1.5,
+    1.5
+   ],
+   "out": "1 ½"
+  },
+  {
+   "amount": [
+    2,
+    2
+   ],
+   "out": "2"
+  },
+  {
+   "amount": [
+    2,
+    3
+   ],
+   "out": "2–3"
+  },
+  {
+   "amount": [
+    0.1,
+    0.1
+   ],
+   "out": "0.1"
+  },
+  {
+   "amount": [
+    0.75,
+    1
+   ],
+   "out": "¾–1"
+  },
+  {
+   "amount": [
+    0.125,
+    0.125
+   ],
+   "out": "⅛"
+  },
+  {
+   "amount": [
+    2.6666666667,
+    2.6666666667
+   ],
+   "out": "2 ⅔"
+  },
+  {
+   "amount": [
+    0.25,
+    0.25
+   ],
+   "out": "¼"
+  },
+  {
+   "amount": [
+    1.5,
+    2
+   ],
+   "out": "1 ½–2"
+  },
+  {
+   "amount": [
+    12,
+    12
+   ],
+   "out": "12"
+  }
+ ],
+ "scale": [
+  {
+   "in": "6 tsp sugar",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "2 tbsp sugar"
+  },
+  {
+   "in": "3 tsp salt",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "1 tbsp salt"
+  },
+  {
+   "in": "1/8 cup milk",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "2 tbsp milk"
+  },
+  {
+   "in": "1/4 cup milk",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "¼ cup milk"
+  },
+  {
+   "in": "16 tbsp butter",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "1 cup butter"
+  },
+  {
+   "in": "1 cup flour",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 cups flour"
+  },
+  {
+   "in": "1 cup flour",
+   "factor": 0.5,
+   "system": "ORIGINAL",
+   "out": "½ cup flour"
+  },
+  {
+   "in": "1 cup flour",
+   "factor": 0.3333333333,
+   "system": "ORIGINAL",
+   "out": "⅓ cup flour"
+  },
+  {
+   "in": "1 cup flour",
+   "factor": 0.25,
+   "system": "ORIGINAL",
+   "out": "¼ cup flour"
+  },
+  {
+   "in": "1 cup flour",
+   "factor": 0.125,
+   "system": "ORIGINAL",
+   "out": "2 tbsp flour"
+  },
+  {
+   "in": "1 cup flour",
+   "factor": 1.5,
+   "system": "ORIGINAL",
+   "out": "1 ½ cups flour"
+  },
+  {
+   "in": "1 tbsp butter",
+   "factor": 0.5,
+   "system": "ORIGINAL",
+   "out": "1 ½ tsp butter"
+  },
+  {
+   "in": "1 tbsp butter",
+   "factor": 0.25,
+   "system": "ORIGINAL",
+   "out": "¾ tsp butter"
+  },
+  {
+   "in": "1 teaspoon salt",
+   "factor": 3,
+   "system": "ORIGINAL",
+   "out": "1 tbsp salt"
+  },
+  {
+   "in": "2-3 tbsp oil",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "4–6 tbsp oil"
+  },
+  {
+   "in": "4 cups broth",
+   "factor": 4,
+   "system": "US",
+   "out": "1 gallon broth"
+  },
+  {
+   "in": "1 cup rice",
+   "factor": 3,
+   "system": "US",
+   "out": "3 cups rice"
+  },
+  {
+   "in": "10 ml oil",
+   "factor": 1,
+   "system": "US",
+   "out": "2 tsp oil"
+  },
+  {
+   "in": "2 cups milk",
+   "factor": 1,
+   "system": "METRIC",
+   "out": "475 ml milk"
+  },
+  {
+   "in": "1 cup milk",
+   "factor": 1,
+   "system": "METRIC",
+   "out": "240 ml milk"
+  },
+  {
+   "in": "1 cup milk",
+   "factor": 3,
+   "system": "METRIC",
+   "out": "700 ml milk"
+  },
+  {
+   "in": "1 tbsp honey",
+   "factor": 1,
+   "system": "METRIC",
+   "out": "15 ml honey"
+  },
+  {
+   "in": "1 tsp vanilla",
+   "factor": 1,
+   "system": "METRIC",
+   "out": "5 ml vanilla"
+  },
+  {
+   "in": "500 g flour",
+   "factor": 1,
+   "system": "US",
+   "out": "1 ⅛ lb flour"
+  },
+  {
+   "in": "1 lb butter",
+   "factor": 1,
+   "system": "METRIC",
+   "out": "450 g butter"
+  },
+  {
+   "in": "8 oz cheese",
+   "factor": 1,
+   "system": "METRIC",
+   "out": "225 g cheese"
+  },
+  {
+   "in": "1000 g potatoes",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "1 kg potatoes"
+  },
+  {
+   "in": "1.5 kg potatoes",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "3 kg potatoes"
+  },
+  {
+   "in": "250 ml milk",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "500 ml milk"
+  },
+  {
+   "in": "250 ml milk",
+   "factor": 4,
+   "system": "ORIGINAL",
+   "out": "1 l milk"
+  },
+  {
+   "in": "1 pound beef",
+   "factor": 0.5,
+   "system": "US",
+   "out": "8 oz beef"
+  },
+  {
+   "in": "1 pound beef",
+   "factor": 1.5,
+   "system": "ORIGINAL",
+   "out": "1 ½ lb beef"
+  },
+  {
+   "in": "12 oz pasta",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "1 ½ lb pasta"
+  },
+  {
+   "in": "2 eggs",
+   "factor": 1.5,
+   "system": "ORIGINAL",
+   "out": "3 eggs"
+  },
+  {
+   "in": "3 cloves garlic",
+   "factor": 0.5,
+   "system": "ORIGINAL",
+   "out": "1 ½ cloves garlic"
+  },
+  {
+   "in": "Salt",
+   "factor": 2,
+   "system": "METRIC",
+   "out": "Salt"
+  },
+  {
+   "in": "1 (14 ounce) can tomatoes",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 cans tomatoes (14 ounce)"
+  },
+  {
+   "in": "1 cup (125 g) flour",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 cups flour"
+  },
+  {
+   "in": "2 tablespoons (30g) sriracha",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "2 tbsp sriracha (30g)"
+  },
+  {
+   "in": "1 jar (8 ounce) sun-dried tomatoes",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "2 jars sun-dried tomatoes (8 ounce)"
+  },
+  {
+   "in": "1/3 cup sugar",
+   "factor": 3,
+   "system": "ORIGINAL",
+   "out": "1 cup sugar"
+  },
+  {
+   "in": "1 cup milk",
+   "factor": 16,
+   "system": "ORIGINAL",
+   "out": "1 gallon milk"
+  }
+ ],
+ "servings": [
+  {
+   "in": "6",
+   "out": 6
+  },
+  {
+   "in": "4 servings",
+   "out": 4
+  },
+  {
+   "in": "Serves 4-6",
+   "out": 4
+  },
+  {
+   "in": "Yield: 8 -10 servings",
+   "out": 8
+  },
+  {
+   "in": "Servings: 8 tap or hover to scale",
+   "out": 8
+  },
+  {
+   "in": "Servings: 3 author: chef julie yoon",
+   "out": 3
+  },
+  {
+   "in": "12 cookies",
+   "out": 12
+  },
+  {
+   "in": "Makes about 2 dozen",
+   "out": 24
+  },
+  {
+   "in": "",
+   "out": null
+  },
+  {
+   "in": "Makes 1 loaf",
+   "out": 1
+  },
+  {
+   "in": "Serves four",
+   "out": 4
+  },
+  {
+   "in": "no numbers here",
+   "out": null
+  },
+  {
+   "in": "4 to 6 servings",
+   "out": 4
+  }
+ ],
+ "durations": [
+  {
+   "in": "Bake 25-30 minutes.",
+   "spans": [
+    {
+     "text": "25-30 minutes",
+     "min": 1500,
+     "max": 1800,
+     "label": "25–30 min"
+    }
+   ]
+  },
+  {
+   "in": "Simmer for 1 hour 15 min, stirring.",
+   "spans": [
+    {
+     "text": "1 hour 15 min",
+     "min": 4500,
+     "max": 4500,
+     "label": "1 hr 15 min"
+    }
+   ]
+  },
+  {
+   "in": "Rest 10 mins",
+   "spans": [
+    {
+     "text": "10 mins",
+     "min": 600,
+     "max": 600,
+     "label": "10 min"
+    }
+   ]
+  },
+  {
+   "in": "Cook 1 1/2 hours",
+   "spans": [
+    {
+     "text": "1 1/2 hours",
+     "min": 5400,
+     "max": 5400,
+     "label": "1 hr 30 min"
+    }
+   ]
+  },
+  {
+   "in": "Chill overnight.",
+   "spans": []
+  },
+  {
+   "in": "Add 1 cup minute rice and stir.",
+   "spans": []
+  },
+  {
+   "in": "Stir for 30 seconds, then rest 2 minutes.",
+   "spans": [
+    {
+     "text": "30 seconds",
+     "min": 30,
+     "max": 30,
+     "label": "30 sec"
+    },
+    {
+     "text": "2 minutes",
+     "min": 120,
+     "max": 120,
+     "label": "2 min"
+    }
+   ]
+  },
+  {
+   "in": "Bake at 350°F for 45 minutes in a 9x13 pan.",
+   "spans": [
+    {
+     "text": "45 minutes",
+     "min": 2700,
+     "max": 2700,
+     "label": "45 min"
+    }
+   ]
+  },
+  {
+   "in": "Marinate 30 minutes to 1 hour.",
+   "spans": [
+    {
+     "text": "30 minutes to 1 hour",
+     "min": 1800,
+     "max": 3600,
+     "label": "30 min–1 hr"
+    }
+   ]
+  },
+  {
+   "in": "Boil 8 to 10 min.",
+   "spans": [
+    {
+     "text": "8 to 10 min",
+     "min": 480,
+     "max": 600,
+     "label": "8–10 min"
+    }
+   ]
+  },
+  {
+   "in": "Cook 2-3 hours",
+   "spans": [
+    {
+     "text": "2-3 hours",
+     "min": 7200,
+     "max": 10800,
+     "label": "2–3 hr"
+    }
+   ]
+  },
+  {
+   "in": "Wait 1 hour and 15 minutes.",
+   "spans": [
+    {
+     "text": "1 hour and 15 minutes",
+     "min": 4500,
+     "max": 4500,
+     "label": "1 hr 15 min"
+    }
+   ]
+  },
+  {
+   "in": "Heat 2 tablespoons oil over 350 degrees.",
+   "spans": []
+  },
+  {
+   "in": "Cook 1 - 2 minutes",
+   "spans": [
+    {
+     "text": "1 - 2 minutes",
+     "min": 60,
+     "max": 120,
+     "label": "1–2 min"
+    }
+   ]
+  },
+  {
+   "in": "Simmer 1 minute.",
+   "spans": [
+    {
+     "text": "1 minute",
+     "min": 60,
+     "max": 60,
+     "label": "1 min"
+    }
+   ]
+  }
+ ],
+ "stepScale": [
+  {
+   "in": "Add 2 cups water and 1 tablespoon salt.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Add 4 cups water and 2 tablespoons salt."
+  },
+  {
+   "in": "Add 2 cups water and 1 tablespoon salt.",
+   "factor": 1,
+   "system": "ORIGINAL",
+   "out": "Add 2 cups water and 1 tablespoon salt."
+  },
+  {
+   "in": "Bake at 350°F for 25 minutes in a 9x13 pan.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Bake at 350°F for 25 minutes in a 9x13 pan."
+  },
+  {
+   "in": "Whisk in 1/2 cup milk.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Whisk in 1 cup milk."
+  },
+  {
+   "in": "Add 1/3 cup flour.",
+   "factor": 3,
+   "system": "ORIGINAL",
+   "out": "Add 1 cup flour."
+  },
+  {
+   "in": "Add 2 tbsp butter.",
+   "factor": 1,
+   "system": "US",
+   "out": "Add 2 tbsp butter."
+  },
+  {
+   "in": "Add 1 cup milk.",
+   "factor": 1,
+   "system": "METRIC",
+   "out": "Add 240 ml milk."
+  },
+  {
+   "in": "Preheat oven to 180 C. Add 1 cup flour.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Preheat oven to 180 C. Add 2 cups flour."
+  },
+  {
+   "in": "Mix 2-3 tablespoons water.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Mix 4–6 tablespoons water."
+  },
+  {
+   "in": "Use an 8-inch pan and 2 cups of flour.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Use an 8-inch pan and 4 cups of flour."
+  },
+  {
+   "in": "Step 2: cook 3 cloves garlic for 2 minutes.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Step 2: cook 6 cloves garlic for 2 minutes."
+  },
+  {
+   "in": "Cook 2 chicken breasts for 10 minutes at 80% heat.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Cook 2 chicken breasts for 10 minutes at 80% heat."
+  },
+  {
+   "in": "Add a pinch of salt and 1/4 cup stock.",
+   "factor": 2,
+   "system": "ORIGINAL",
+   "out": "Add a pinch of salt and ½ cup stock."
+  }
+ ],
+ "annotate": [
+  {
+   "ingredients": [
+    "2 cups all-purpose flour",
+    "1 tsp baking soda",
+    "1/2 cup butter, softened",
+    "2 eggs",
+    "1 cup chocolate chips",
+    "1/2 cup olive oil",
+    "3 cloves garlic",
+    "1 tsp garlic powder",
+    "salt",
+    "pepper"
+   ],
+   "steps": [
+    "Whisk the flour and baking soda in a bowl.",
+    "Cream the butter, then beat in the eggs.",
+    "Fold in the chocolate chips.",
+    "Heat the olive oil and sauté the garlic; add garlic powder, salt and pepper."
+   ],
+   "out": [
+    [
+     {
+      "ing": 0,
+      "text": "the flour",
+      "full": true
+     },
+     {
+      "ing": 1,
+      "text": "baking soda",
+      "full": true
+     }
+    ],
+    [
+     {
+      "ing": 2,
+      "text": "the butter",
+      "full": true
+     },
+     {
+      "ing": 3,
+      "text": "the eggs",
+      "full": true
+     }
+    ],
+    [
+     {
+      "ing": 4,
+      "text": "the chocolate chips",
+      "full": true
+     }
+    ],
+    [
+     {
+      "ing": 5,
+      "text": "the olive oil",
+      "full": true
+     },
+     {
+      "ing": 6,
+      "text": "the garlic",
+      "full": true
+     },
+     {
+      "ing": 7,
+      "text": "garlic powder",
+      "full": true
+     },
+     {
+      "ing": 8,
+      "text": "salt",
+      "full": true
+     },
+     {
+      "ing": 9,
+      "text": "pepper",
+      "full": true
+     }
+    ]
+   ]
+  },
+  {
+   "ingredients": [
+    "1 cup chicken broth",
+    "1/2 cup shredded cheese",
+    "2 tbsp parsley"
+   ],
+   "steps": [
+    "Add 1 cup of the broth to the pan.",
+    "Sprinkle half the cheese on top, then bake.",
+    "Add the remaining cheese and bake.",
+    "Garnish with parsley."
+   ],
+   "out": [
+    [
+     {
+      "ing": 0,
+      "text": "the broth",
+      "full": false
+     }
+    ],
+    [
+     {
+      "ing": 1,
+      "text": "the cheese",
+      "full": false
+     }
+    ],
+    [
+     {
+      "ing": 1,
+      "text": "the remaining cheese",
+      "full": true
+     }
+    ],
+    [
+     {
+      "ing": 2,
+      "text": "parsley",
+      "full": true
+     }
+    ]
+   ]
+  },
+  {
+   "ingredients": [
+    "2 tbsp olive oil",
+    "1 tbsp vegetable oil",
+    "1 cup tomato sauce",
+    "1 can tomatoes"
+   ],
+   "steps": [
+    "Heat the olive oil.",
+    "Stir in the oil.",
+    "Add the tomatoes and sauce."
+   ],
+   "out": [
+    [
+     {
+      "ing": 0,
+      "text": "the olive oil",
+      "full": true
+     }
+    ],
+    [],
+    [
+     {
+      "ing": 3,
+      "text": "the tomatoes",
+      "full": true
+     }
+    ]
+   ]
+  },
+  {
+   "ingredients": [
+    "1 cup flour"
+   ],
+   "steps": [
+    "Sauce:",
+    "Whisk the flour."
+   ],
+   "out": [
+    [],
+    [
+     {
+      "ing": 0,
+      "text": "the flour",
+      "full": true
+     }
+    ]
+   ]
+  },
+  {
+   "ingredients": [
+    "Salt",
+    "Pepper"
+   ],
+   "steps": [
+    "Season with salt and pepper."
+   ],
+   "out": [
+    [
+     {
+      "ing": 0,
+      "text": "salt",
+      "full": true
+     },
+     {
+      "ing": 1,
+      "text": "pepper",
+      "full": true
+     }
+    ]
+   ]
+  },
+  {
+   "ingredients": [
+    "3 tomatoes",
+    "1 large onion, chopped"
+   ],
+   "steps": [
+    "Dice the tomato and onion."
+   ],
+   "out": [
+    [
+     {
+      "ing": 0,
+      "text": "the tomato",
+      "full": true
+     },
+     {
+      "ing": 1,
+      "text": "onion",
+      "full": true
+     }
+    ]
+   ]
+  },
+  {
+   "ingredients": [
+    "1 cup shredded cheese",
+    "2 cups pasta"
+   ],
+   "steps": [
+    "Boil the pasta.",
+    "Top with all of the cheese.",
+    "Add the pasta to the bowl."
+   ],
+   "out": [
+    [
+     {
+      "ing": 1,
+      "text": "the pasta",
+      "full": false
+     }
+    ],
+    [
+     {
+      "ing": 0,
+      "text": "all of the cheese",
+      "full": true
+     }
+    ],
+    [
+     {
+      "ing": 1,
+      "text": "the pasta",
+      "full": false
+     }
+    ]
+   ]
+  }
+ ],
+ "grocery": [
+  {
+   "in": [
+    "1 cup milk",
+    "2 cups milk"
+   ],
+   "out": [
+    "3 cups milk"
+   ]
+  },
+  {
+   "in": [
+    "1 tbsp butter",
+    "2 tbsp Butter"
+   ],
+   "out": [
+    "3 tbsp butter"
+   ]
+  },
+  {
+   "in": [
+    "1 cup flour",
+    "8 tbsp flour"
+   ],
+   "out": [
+    "1 ½ cups flour"
+   ]
+  },
+  {
+   "in": [
+    "2 eggs",
+    "3 large eggs"
+   ],
+   "out": [
+    "5 eggs"
+   ]
+  },
+  {
+   "in": [
+    "1 cup milk",
+    "200 g milk"
+   ],
+   "out": [
+    "1 cup milk",
+    "200 g milk"
+   ]
+  },
+  {
+   "in": [
+    "1 lb beef",
+    "8 oz beef"
+   ],
+   "out": [
+    "1 ½ lb beef"
+   ]
+  },
+  {
+   "in": [
+    "2 cloves garlic",
+    "1 clove garlic, minced"
+   ],
+   "out": [
+    "3 cloves garlic"
+   ]
+  },
+  {
+   "in": [
+    "salt",
+    "1 tsp salt"
+   ],
+   "out": [
+    "1 tsp salt"
+   ]
+  },
+  {
+   "in": [
+    "500 g flour",
+    "250 g flour"
+   ],
+   "out": [
+    "750 g flour"
+   ]
+  },
+  {
+   "in": [
+    "For the sauce:",
+    "1 cup cream",
+    "1 cup cream"
+   ],
+   "out": [
+    "2 cups cream"
+   ]
+  }
+ ],
+ "aisle": [
+  {
+   "in": "chicken breasts",
+   "out": "Meat & Seafood"
+  },
+  {
+   "in": "milk",
+   "out": "Dairy & Eggs"
+  },
+  {
+   "in": "eggs",
+   "out": "Dairy & Eggs"
+  },
+  {
+   "in": "all-purpose flour",
+   "out": "Pantry"
+  },
+  {
+   "in": "fresh basil",
+   "out": "Produce"
+  },
+  {
+   "in": "dried oregano",
+   "out": "Spices"
+  },
+  {
+   "in": "kosher salt",
+   "out": "Spices"
+  },
+  {
+   "in": "frozen peas",
+   "out": "Frozen"
+  },
+  {
+   "in": "canned diced tomatoes",
+   "out": "Canned & Jarred"
+  },
+  {
+   "in": "yellow onion",
+   "out": "Produce"
+  },
+  {
+   "in": "flour tortillas",
+   "out": "Bakery"
+  },
+  {
+   "in": "red wine",
+   "out": "Beverages"
+  },
+  {
+   "in": "olive oil",
+   "out": "Pantry"
+  },
+  {
+   "in": "garlic",
+   "out": "Produce"
+  },
+  {
+   "in": "black pepper",
+   "out": "Spices"
+  },
+  {
+   "in": "bell pepper",
+   "out": "Produce"
+  },
+  {
+   "in": "peanut butter",
+   "out": "Pantry"
+  },
+  {
+   "in": "butter",
+   "out": "Dairy & Eggs"
+  },
+  {
+   "in": "chicken broth",
+   "out": "Canned & Jarred"
+  },
+  {
+   "in": "eggplant",
+   "out": "Produce"
+  },
+  {
+   "in": "lemon juice",
+   "out": "Produce"
+  },
+  {
+   "in": "cinnamon",
+   "out": "Spices"
+  },
+  {
+   "in": "Parmesan cheese",
+   "out": "Dairy & Eggs"
+  },
+  {
+   "in": "spaghetti",
+   "out": "Pantry"
+  },
+  {
+   "in": "white rice",
+   "out": "Pantry"
+  },
+  {
+   "in": "garlic powder",
+   "out": "Spices"
+  },
+  {
+   "in": "soy sauce",
+   "out": "Pantry"
+  },
+  {
+   "in": "mystery item",
+   "out": "Other"
+  }
+ ]
+}
