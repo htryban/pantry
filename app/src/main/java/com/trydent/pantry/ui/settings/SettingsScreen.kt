@@ -149,10 +149,10 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
         Section("About")
         ListItem(headlineContent = { Text("Pantry") }, supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} - GNU GPLv3") },
             leadingContent = { Icon(Icons.Default.Info, null) })
-        ListItem(headlineContent = { Text("Source code") }, supportingContent = { Text("github.com/trydent/pantry") },
+        ListItem(headlineContent = { Text("Source code") }, supportingContent = { Text("github.com/htryban/pantry") },
             leadingContent = { Icon(Icons.Default.Code, null) },
             modifier = Modifier.clickable {
-                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/trydent/pantry")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/htryban/pantry")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             })
     }
     if (confirmSignOut) AlertDialog(

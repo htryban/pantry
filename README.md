@@ -1,0 +1,60 @@
+# Pantry
+
+A recipe manager for Android, with a companion web app. Save recipes from any website, scale them,
+and cook step by step. Recipes sync through your own Google Drive for free: there is no Pantry
+server and no account to create.
+
+## Features
+
+- **Import from any website:** paste a link or share a page from your browser. Pantry reads the
+  recipe (schema.org data, the common recipe plugins, or the page's own lists) and skips the
+  story above it. Sites that block apps are loaded in a built-in browser instead.
+- **Import from Paprika:** open a `.paprikarecipes` export, or pick it in Settings. Photos,
+  categories and ratings come along.
+- **Scaling and units:** change servings or pick ½×, 2×, 3×. Amounts are tidied (6 tsp → 2 tbsp,
+  ⅓ cup) and can be shown as written, in US units or in metric.
+- **Amounts in the steps:** "Add the flour" shows "(⅓ cup)" when that step uses all of it.
+  Quantities written inside steps scale too. Long-press a step to choose its ingredients yourself.
+- **Ingredient checklist** and **grocery list:** check off what you have and send the rest to a
+  grocery list, merged across recipes and grouped by aisle.
+- **Cook mode:** one step per page, swipe through, screen stays on. Times in steps start timers
+  that keep running in the background and ring when done.
+- **Categories:** meal types (Breakfast, Dinner, Dessert…) and cuisines, as many per recipe as you like.
+- **Photos:** keep the website's picture, take one or choose one.
+- **Sync:** sign in with Google. Recipes and photos are kept in Pantry's own hidden folder in your
+  Google Drive (the `drive.appdata` scope: Pantry can't see your other files). Sync runs at start,
+  a few seconds after each change and every few hours.
+- **Backups:** a daily zip in `Documents/Pantry Backups` (last 14 kept), plus export and restore.
+- **Web app:** <https://htryban.github.io/pantry/> reads and edits the same recipes in any browser.
+  Links added there are imported by the phone on its next sync (browsers can't read other sites).
+
+## Install
+
+Download the APK from [Releases](https://github.com/htryban/pantry/releases) and open it.
+Android 8.0 or later.
+
+## Building
+
+Standard Gradle Android project (AGP 9.5, Kotlin 2.5, Compose). `./gradlew assembleDebug`.
+For Google sign-in, register an Android OAuth client for your package name and signing key in a
+Google Cloud project with the Drive API enabled and the `drive.appdata` scope on its consent
+screen. The web app needs a Web client in the **same** project: see [web/README.md](web/README.md).
+
+## License
+
+Copyright (C) 2026 Henry Tryban
+
+Pantry is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License, version 3](LICENSE). Anyone who shares this app or a version of it
+must share its full source under the same license.
+
+**Additional permission under GNU GPL version 3 section 7:** if you modify this program, or any
+covered work, by linking or combining it with Google Play services (or a modified version of that
+library), containing parts covered by the terms of the Android Software Development Kit License,
+the licensors of this program grant you additional permission to convey the resulting work.
+
+### Name and icon
+
+The license covers the code, not the Pantry name or its icon. Use them only to refer to this app
+or in unmodified builds of it. If you publish a modified version, give it a different name, icon
+and application ID so it isn't mistaken for this app.
