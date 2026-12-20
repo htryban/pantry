@@ -63,6 +63,7 @@ fun RecipesPane(
     val repo = PantryApp.repo
     val recipes by repo.recipes.collectAsState()
     val categories by repo.categories.collectAsState()
+    val loaded by com.trydent.pantry.ui.common.fileRepo.isLoaded.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf(setOf<String>()) }
     var favs by rememberSaveable { mutableStateOf(false) }
@@ -105,7 +106,9 @@ fun RecipesPane(
                 item { AssistChip(onClick = onEditCategories, label = { Text("Edit") }, leadingIcon = { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)) }) }
             }
 
-            if (recipes.isEmpty()) {
+            if (recipes.isEmpty() && !loaded) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else if (recipes.isEmpty()) {
                 EmptyState(onImportUrl, paprika.start, onNew)
             } else if (shown.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

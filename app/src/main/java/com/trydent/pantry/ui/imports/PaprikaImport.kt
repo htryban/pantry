@@ -13,12 +13,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.trydent.pantry.PantryApp
 import com.trydent.pantry.core.importer.PaprikaImporter
-import com.trydent.pantry.ui.dev.ImportBridge
+import com.trydent.pantry.ui.common.fileRepo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class PaprikaImportState internal constructor(val start: () -> Unit)
+class PaprikaImportState internal constructor(val start: () -> Unit, val offer: (Uri) -> Unit)
 
 /** Returns a handle whose [PaprikaImportState.start] opens the file picker; progress/summary dialogs render here. */
 @Composable
@@ -27,23 +27,32 @@ fun rememberPaprikaImport(): PaprikaImportState {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }   // progress text
     var summary by remember { mutableStateOf<String?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    var confirm by remember { mutableStateOf<Uri?>(null) }
+    fun run(uri: Uri) {
         status = "Reading file..."
         scope.launch {
             summary = try {
                 val items = withContext(Dispatchers.IO) {
                     PaprikaImporter.read(ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
                 }
-                status = "Saving 0 of ${items.size}..."
-                val n = ImportBridge.save(PantryApp.repo, items) { status = "Saving $it of ${items.size}..." }
+                status = "Saving ${items.size} recipes..."
+                fileRepo.importRecipes(items.map { Triple(it.recipe, it.photoJpeg, it.categoryNames) })
+                val n = items.size
                 "Imported $n recipe${if (n == 1) "" else "s"}"
             } catch (e: Throwable) {
-                if (e is NotImplementedError) "The Paprika importer isn't available in this build yet."
-                else "Import failed: ${e.message ?: "unreadable file"}"
+                "Import failed: ${e.message ?: "unreadable file"}"
             }
             status = null
         }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) run(uri)
+    }
+    confirm?.let { u ->
+        AlertDialog(onDismissRequest = { confirm = null }, title = { Text("Import recipes?") },
+            text = { Text("Add the recipes from this Paprika export to Pantry?") },
+            confirmButton = { TextButton(onClick = { confirm = null; run(u) }) { Text("Import") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } })
     }
     status?.let {
         AlertDialog(onDismissRequest = {}, confirmButton = {}, title = { Text("Importing from Paprika") }, text = {
@@ -56,5 +65,5 @@ fun rememberPaprikaImport(): PaprikaImportState {
         AlertDialog(onDismissRequest = { summary = null }, title = { Text("Paprika import") }, text = { Text(it) },
             confirmButton = { TextButton(onClick = { summary = null }) { Text("OK") } })
     }
-    return remember { PaprikaImportState { picker.launch(arrayOf("*/*")) } }
+    return remember { PaprikaImportState({ picker.launch(arrayOf("*/*")) }, { confirm = it }) }
 }

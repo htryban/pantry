@@ -26,7 +26,7 @@ import com.trydent.pantry.ui.dev.FoodSafe
 import com.trydent.pantry.ui.editor.RecipeDraft
 import com.trydent.pantry.ui.editor.RecipeFormScreen
 import com.trydent.pantry.model.Recipe
-import com.trydent.pantry.ui.dev.ImportBridge
+import com.trydent.pantry.ui.common.fileRepo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -92,7 +92,7 @@ fun ImportUrlScreen(
                     }
                 }
                 RecipeFormScreen("Review recipe", "Save", draft, onClose = { state = ImportState.Input }) { recipe, photo, remove ->
-                    ImportBridge.save(PantryApp.repo, listOf(ImportedRecipe(recipe.copy(photo = null, imageUrl = if (photo != null || remove) "" else recipe.imageUrl), photo)))
+                    fileRepo.importRecipes(listOf(Triple(recipe.copy(photo = null, imageUrl = if (photo != null || remove) "" else recipe.imageUrl), photo, emptyList<String>())))
                     onSaved(recipe.id)
                 }
             }

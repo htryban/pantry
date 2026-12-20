@@ -18,15 +18,17 @@ import com.trydent.pantry.ui.theme.PantryTheme
 /** UI agent owns this file and ui/. */
 class MainActivity : ComponentActivity() {
     private var sharedText by mutableStateOf<String?>(null)
+    private var openedFile by mutableStateOf<android.net.Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        (PantryApp.repo as com.trydent.pantry.data.FileRepository).signInHelper.attach(this)
         if (savedInstanceState == null) readShare(intent)
         setContent {
             PantryTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    PantryRoot(sharedText) { sharedText = null }
+                    PantryRoot(sharedText, { sharedText = null }, openedFile, { openedFile = null })
                 }
             }
         }
@@ -39,6 +41,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun readShare(i: Intent?) {
+        if (i?.action == Intent.ACTION_VIEW) i.data?.let { openedFile = it }
         if (i?.action == Intent.ACTION_SEND && i.type?.startsWith("text/") == true) {
             i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { sharedText = it }
         }

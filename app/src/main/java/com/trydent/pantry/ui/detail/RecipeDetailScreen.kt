@@ -62,7 +62,7 @@ fun RecipeDetailScreen(
     var systemOverride by rememberSaveable(id) { mutableStateOf<String?>(null) }
     val system = systemOverride?.let { UnitSystem.valueOf(it) } ?: defaultSystem
     var factor by rememberSaveable(id) { mutableDoubleStateOf(1.0) }
-    val checks by prefs.checks(id).collectAsState(emptySet())
+    val checks by fileRepo.checkedIngredients(id).collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val startTimer = LocalStartTimer.current
     var confirmDelete by remember { mutableStateOf(false) }
@@ -127,8 +127,8 @@ fun RecipeDetailScreen(
 
                 val ingredientsPanel: @Composable () -> Unit = {
                     IngredientsPanel(view, checks,
-                        onToggle = { i, c -> scope.launch { prefs.setChecked(id, i, c) } },
-                        onClear = { scope.launch { prefs.clearChecks(id) } },
+                        onToggle = { i, c -> fileRepo.setChecked(id, i, c) },
+                        onClear = { fileRepo.clearChecked(id) },
                         onAddToGrocery = {
                             scope.launch {
                                 val items = view.scaled.filterIndexed { i, p -> !p.isHeader && i !in checks }

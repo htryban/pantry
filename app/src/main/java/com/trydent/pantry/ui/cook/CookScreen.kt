@@ -3,6 +3,8 @@ package com.trydent.pantry.ui.cook
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -28,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trydent.pantry.PantryApp
 import com.trydent.pantry.core.food.UnitSystem
-import com.trydent.pantry.ui.common.Prefs
 import com.trydent.pantry.ui.common.RecipeView
 import com.trydent.pantry.ui.common.formatDuration
 import com.trydent.pantry.ui.detail.stepAnnotated
@@ -41,11 +42,10 @@ import kotlinx.coroutines.launch
 fun CookScreen(id: String, factor: Double, system: UnitSystem, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val prefs = remember { Prefs(ctx.applicationContext) }
     val recipe = PantryApp.repo.recipes.collectAsState().value.firstOrNull { it.id == id }
     if (recipe == null) { LaunchedEffect(Unit) { onClose() }; return }
     val view = remember(recipe, factor, system) { RecipeView(recipe, factor, system) }
-    val checks by prefs.checks(id).collectAsState(emptySet())
+    val checks by com.trydent.pantry.ui.common.fileRepo.checkedIngredients(id).collectAsState()
     val startTimer = LocalStartTimer.current
 
     val stepIdx = remember(view) { view.steps.indices.filter { !view.steps[it].isHeader } }
@@ -91,13 +91,21 @@ fun CookScreen(id: String, factor: Double, system: UnitSystem, onClose: () -> Un
         },
     ) { pad ->
         HorizontalPager(pager, Modifier.padding(pad).fillMaxSize(), beyondViewportPageCount = 1) { page ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Box(
+                Modifier.fillMaxSize().pointerInput(page, total) {
+                    detectTapGestures { o ->
+                        val target = when { o.x < size.width * 0.25f -> page - 1; o.x > size.width * 0.75f -> page + 1; else -> page }
+                        if (target != page && target in 0 until total) scope.launch { pager.animateScrollToPage(target) }
+                    }
+                },
+                contentAlignment = Alignment.TopCenter,
+            ) {
                 Column(
                     Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     when (page) {
-                        0 -> PrepPage(view, checks) { i, c -> scope.launch { prefs.setChecked(id, i, c) } }
+                        0 -> PrepPage(view, checks) { i, c -> com.trydent.pantry.ui.common.fileRepo.setChecked(id, i, c) }
                         total - 1 -> DonePage(recipe.name)
                         else -> {
                             val si = stepIdx[page - 1]

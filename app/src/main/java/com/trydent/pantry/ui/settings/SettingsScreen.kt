@@ -25,7 +25,8 @@ import com.trydent.pantry.PantryApp
 import com.trydent.pantry.core.food.UnitSystem
 import com.trydent.pantry.data.SyncState
 import com.trydent.pantry.ui.common.Prefs
-import com.trydent.pantry.ui.dev.AccountBridge
+import com.trydent.pantry.sync.SignInStatus
+import com.trydent.pantry.ui.common.fileRepo
 import com.trydent.pantry.ui.imports.rememberPaprikaImport
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -41,8 +42,11 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
     val repo = PantryApp.repo
     val prefs = remember { Prefs(ctx.applicationContext) }
     val unit by prefs.unitSystem.collectAsState(UnitSystem.ORIGINAL)
-    val email by AccountBridge.email.collectAsState()
-    val autoBackup by AccountBridge.autoBackup.collectAsState()
+    val fr = fileRepo
+    val email by fr.account.collectAsState()
+    val autoBackup by fr.autoBackup().collectAsState(true)
+    val signInStatus by fr.signInHelper.status.collectAsState()
+    var confirmSignOut by remember { mutableStateOf(false) }
     val sync by repo.syncState.collectAsState()
     val paprika = rememberPaprikaImport()
     var message by remember { mutableStateOf<String?>(null) }
@@ -51,16 +55,14 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) scope.launch {
             busy = true
-            message = ctx.contentResolver.openOutputStream(uri)?.use { AccountBridge.exportBackup(ctx, it) } ?: "Could not open the file"
-            if (message == null) message = "Backup saved"
+            message = ctx.contentResolver.openOutputStream(uri)?.use { out -> runCatching { fr.exportBackup(out) }.fold({ "Backup saved" }, { "Backup failed: ${it.message}" }) } ?: "Could not open the file"
             busy = false
         }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch {
             busy = true
-            message = ctx.contentResolver.openInputStream(uri)?.use { AccountBridge.restoreBackup(ctx, it) } ?: "Could not open the file"
-            if (message == null) message = "Backup restored"
+            message = ctx.contentResolver.openInputStream(uri)?.use { inp -> runCatching { fr.restoreBackup(inp) }.fold({ "Restored $it recipe${if (it == 1) "" else "s"}" }, { "Restore failed: ${it.message}" }) } ?: "Could not open the file"
             busy = false
         }
     }
@@ -75,9 +77,7 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
                 headlineContent = { Text("Sign in with Google") },
                 supportingContent = { Text("Sync recipes across your devices using your own Drive. No extra cost.") },
                 leadingContent = { Icon(Icons.Default.AccountCircle, null) },
-                modifier = Modifier.clickable {
-                    ctx.activity()?.let { act -> scope.launch { AccountBridge.signIn(act)?.let { message = it } } }
-                },
+                modifier = Modifier.clickable { fr.signInHelper.signIn() },
             )
         } else {
             ListItem(
@@ -85,15 +85,16 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
                 supportingContent = { Text(when (val s = sync) {
                     is SyncState.Synced -> "Last synced " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(s.at))
                     SyncState.Syncing -> "Syncing..."
-                    is SyncState.Error -> "Sync error: ${s.message}"
+                    is SyncState.Error -> "Sync error: ${s.message}. Tap Sync now to retry."
                     else -> "Not synced yet"
                 }) },
                 leadingContent = { Icon(Icons.Default.AccountCircle, null) },
             )
             ListItem(headlineContent = { Text("Sync now") }, leadingContent = { Icon(Icons.Default.Sync, null) },
-                modifier = Modifier.clickable { repo.requestSync() })
+                modifier = Modifier.clickable { repo.requestSync() },
+                supportingContent = { if (sync is SyncState.Error) Text("Retry") })
             ListItem(headlineContent = { Text("Sign out") }, leadingContent = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
-                modifier = Modifier.clickable { scope.launch { AccountBridge.signOut(ctx) } })
+                modifier = Modifier.clickable { confirmSignOut = true })
         }
 
         Section("Recipes")
@@ -120,9 +121,9 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.clickable { restore.launch(arrayOf("application/zip", "application/octet-stream")) })
         ListItem(
             headlineContent = { Text("Automatic daily backup") },
-            supportingContent = { Text("Documents/Pantry Backups, last 14 kept") },
+            supportingContent = { Text("Daily to Documents/Pantry Backups (last 14 kept)") },
             leadingContent = { Icon(Icons.Default.Backup, null) },
-            trailingContent = { Switch(autoBackup, { AccountBridge.setAutoBackup(ctx, it) }) },
+            trailingContent = { Switch(autoBackup, { scope.launch { fr.setAutoBackup(it) } }) },
         )
 
         Section("About")
@@ -133,6 +134,29 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.clickable {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/trydent/pantry")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             })
+    }
+    if (confirmSignOut) AlertDialog(
+        onDismissRequest = { confirmSignOut = false }, title = { Text("Sign out?") },
+        text = { Text("Your recipes stay on this phone, but they will stop syncing.") },
+        confirmButton = { TextButton(onClick = { confirmSignOut = false; scope.launch { fr.signOut() } }) { Text("Sign out") } },
+        dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } })
+    when (val st = signInStatus) {
+        is SignInStatus.ChooseProvider -> AlertDialog(
+            onDismissRequest = { fr.signInHelper.clearStatus() }, title = { Text("Sign in with Google via") },
+            text = {
+                Column {
+                    ListItem(headlineContent = { Text("Google Play services") }, modifier = Modifier.clickable { fr.signInHelper.signInWithPlayServices() })
+                    st.providers.forEach { p ->
+                        ListItem(headlineContent = { Text(p.label) }, modifier = Modifier.clickable { fr.signInHelper.signInWithMicrog(p) })
+                    }
+                }
+            },
+            confirmButton = {}, dismissButton = { TextButton(onClick = { fr.signInHelper.clearStatus() }) { Text("Cancel") } })
+        is SignInStatus.Error -> AlertDialog(
+            onDismissRequest = { fr.signInHelper.clearStatus() }, title = { Text("Sign-in failed") }, text = { Text(st.message) },
+            confirmButton = { TextButton(onClick = { fr.signInHelper.clearStatus() }) { Text("OK") } })
+        SignInStatus.Working -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        else -> {}
     }
     message?.let {
         AlertDialog(onDismissRequest = { message = null }, text = { Text(it) }, confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } })
