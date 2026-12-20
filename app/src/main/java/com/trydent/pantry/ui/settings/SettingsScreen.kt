@@ -97,6 +97,26 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.clickable { confirmSignOut = true })
         }
 
+        Section("Appearance")
+        val mode by prefs.themeMode.collectAsState("system")
+        val wall by prefs.wallpaperColors.collectAsState(false)
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Text("Theme", style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(8.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                val opts = listOf("system" to "System", "light" to "Light", "dark" to "Dark")
+                opts.forEachIndexed { i, (m, l) ->
+                    SegmentedButton(mode == m, { scope.launch { prefs.setThemeMode(m) } }, SegmentedButtonDefaults.itemShape(i, opts.size)) { Text(l) }
+                }
+            }
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 31) ListItem(
+            headlineContent = { Text("Use wallpaper colors") },
+            supportingContent = { Text("Otherwise Pantry uses its own warm palette") },
+            leadingContent = { Icon(Icons.Default.Palette, null) },
+            trailingContent = { Switch(wall, { scope.launch { prefs.setWallpaperColors(it) } }) },
+        )
+
         Section("Recipes")
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text("Default units", style = MaterialTheme.typography.bodyLarge)

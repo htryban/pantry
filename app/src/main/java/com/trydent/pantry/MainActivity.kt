@@ -8,6 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,7 +29,11 @@ class MainActivity : ComponentActivity() {
         (PantryApp.repo as com.trydent.pantry.data.FileRepository).signInHelper.attach(this)
         if (savedInstanceState == null) readShare(intent)
         setContent {
-            PantryTheme {
+            val prefs = remember { com.trydent.pantry.ui.common.Prefs(applicationContext) }
+            val mode by prefs.themeMode.collectAsState("system")
+            val wall by prefs.wallpaperColors.collectAsState(false)
+            val dark = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+            PantryTheme(dark = dark, wallpaperColors = wall) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     PantryRoot(sharedText, { sharedText = null }, openedFile, { openedFile = null })
                 }

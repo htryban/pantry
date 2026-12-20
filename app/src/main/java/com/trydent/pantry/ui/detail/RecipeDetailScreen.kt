@@ -64,6 +64,15 @@ fun RecipeDetailScreen(
     var factor by rememberSaveable(id) { mutableDoubleStateOf(1.0) }
     val checks by fileRepo.checkedIngredients(id).collectAsState()
     val snackbar = remember { SnackbarHostState() }
+    val scroll = rememberScrollState()
+    var fabExpanded by remember { mutableStateOf(true) }
+    LaunchedEffect(scroll) {
+        var last = 0
+        snapshotFlow { scroll.value }.collect { v ->
+            if (v > last + 12 && v > 40) fabExpanded = false else if (v < last - 12 || v <= 40) fabExpanded = true
+            last = v
+        }
+    }
     val startTimer = LocalStartTimer.current
     var confirmDelete by remember { mutableStateOf(false) }
     var editingStep by remember { mutableStateOf<Int?>(null) }
@@ -98,13 +107,14 @@ fun RecipeDetailScreen(
                 onClick = { onCook(factor, system) },
                 icon = { Icon(Icons.Default.PlayArrow, null) },
                 text = { Text("Start cooking") },
+                expanded = fabExpanded,
             )
         },
     ) { pad ->
         BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
             val wide = maxWidth >= 700.dp
             val hPad = if (wide) 32.dp else 16.dp
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 104.dp)) {
                 RecipeImage(recipe, Modifier.padding(horizontal = hPad).fillMaxWidth().height(if (wide) 300.dp else 220.dp)
                     .clip(RoundedCornerShape(28.dp)), recipe.name)
                 Column(Modifier.padding(horizontal = hPad, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

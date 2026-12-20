@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.trydent.pantry.core.food.UnitSystem
@@ -19,6 +20,14 @@ class Prefs(private val context: Context) {
     val unitSystem: Flow<UnitSystem> = context.uiStore.data.map {
         runCatching { UnitSystem.valueOf(it[unitKey] ?: "ORIGINAL") }.getOrDefault(UnitSystem.ORIGINAL)
     }
+
+    private val dynKey = booleanPreferencesKey("wallpaper_colors")
+    private val themeKey = stringPreferencesKey("theme_mode")
+    val wallpaperColors: Flow<Boolean> = context.uiStore.data.map { it[dynKey] ?: false }
+    /** "system", "light" or "dark". */
+    val themeMode: Flow<String> = context.uiStore.data.map { it[themeKey] ?: "system" }
+    suspend fun setWallpaperColors(on: Boolean) { context.uiStore.edit { it[dynKey] = on } }
+    suspend fun setThemeMode(m: String) { context.uiStore.edit { it[themeKey] = m } }
 
     suspend fun setUnitSystem(s: UnitSystem) { context.uiStore.edit { it[unitKey] = s.name } }
 }

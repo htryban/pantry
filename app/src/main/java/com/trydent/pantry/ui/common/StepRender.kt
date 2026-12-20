@@ -24,6 +24,14 @@ class RecipeView(
         recipe.stepLinks[step]?.filter { it in parsed.indices && !parsed[it].isHeader }
             ?: mentions.getOrNull(step).orEmpty().map { it.ingredientIndex }.filter { it in parsed.indices }.distinct()
 
+    /** Ingredients a step uses fully (with amounts) and those only partly used (no amounts). */
+    fun fullIngredients(step: Int): List<Int> = annotated(step)
+    fun partialIngredients(step: Int): List<Int> {
+        if (recipe.stepLinks.containsKey(step)) return emptyList()
+        val full = annotated(step).toSet()
+        return linkedIngredients(step).filter { it !in full }
+    }
+
     /** Ingredients whose amount is shown inline. */
     private fun annotated(step: Int): List<Int> =
         recipe.stepLinks[step]?.filter { it in parsed.indices && !parsed[it].isHeader }

@@ -20,15 +20,15 @@ private val Light = lightColorScheme(
     secondaryContainer = Color(0xFFFFDAD1), onSecondaryContainer = Color(0xFF2C1510),
     tertiary = Color(0xFF6C5D2F), onTertiary = Color.White,
     tertiaryContainer = Color(0xFFF5E1A7), onTertiaryContainer = Color(0xFF231B00),
-    background = Color(0xFFFFF8F6), onBackground = Color(0xFF231917),
-    surface = Color(0xFFFFF8F6), onSurface = Color(0xFF231917),
-    surfaceVariant = Color(0xFFF5DED8), onSurfaceVariant = Color(0xFF534340),
+    background = Color(0xFFFFF8F1), onBackground = Color(0xFF231917),
+    surface = Color(0xFFFFF8F1), onSurface = Color(0xFF231917),
+    surfaceVariant = Color(0xFFF1E0D3), onSurfaceVariant = Color(0xFF534340),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFFF1ED),
-    surfaceContainer = Color(0xFFFCEAE5),
-    surfaceContainerHigh = Color(0xFFF6E4DF),
-    surfaceContainerHighest = Color(0xFFF1DFDA),
-    outline = Color(0xFF85736F), outlineVariant = Color(0xFFD8C2BC),
+    surfaceContainerLow = Color(0xFFFAF1E6),
+    surfaceContainer = Color(0xFFF6EBDD),
+    surfaceContainerHigh = Color(0xFFF0E4D5),
+    surfaceContainerHighest = Color(0xFFEBDFCF),
+    outline = Color(0xFF85736F), outlineVariant = Color(0xFFDCC8B8),
 )
 
 private val Dark = darkColorScheme(
@@ -50,10 +50,10 @@ private val Dark = darkColorScheme(
 )
 
 @Composable
-fun PantryTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun PantryTheme(dark: Boolean = isSystemInDarkTheme(), wallpaperColors: Boolean = false, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val scheme = when {
-        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+        wallpaperColors && Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
         dark -> Dark
         else -> Light
     }

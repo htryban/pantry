@@ -2,6 +2,12 @@ package com.trydent.pantry.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RestaurantMenu
@@ -25,9 +31,15 @@ fun RecipeImage(recipe: Recipe, modifier: Modifier = Modifier, contentDescriptio
         repo.photoFile(recipe.photo) ?: recipe.imageUrl.takeIf { it.isNotBlank() }
     }
     if (model == null) {
-        Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.RestaurantMenu, null, tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = .5f),
-                modifier = Modifier.fillMaxSize(.3f))
+        val cs = MaterialTheme.colorScheme
+        BoxWithConstraints(
+            modifier.background(Brush.linearGradient(listOf(cs.primaryContainer, cs.secondaryContainer))),
+            contentAlignment = Alignment.Center,
+        ) {
+            val letter = recipe.name.trim().firstOrNull { it.isLetterOrDigit() }?.uppercase()
+            Icon(Icons.Default.Restaurant, null, tint = cs.onPrimaryContainer.copy(alpha = .12f), modifier = Modifier.fillMaxSize(.7f))
+            if (letter != null) Text(letter, color = cs.onPrimaryContainer.copy(alpha = .75f),
+                fontSize = (minOf(maxWidth, maxHeight).value * 0.4f).coerceIn(20f, 96f).sp, fontWeight = FontWeight.SemiBold)
         }
     } else {
         AsyncImage(model, contentDescription, modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentScale = ContentScale.Crop)

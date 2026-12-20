@@ -3,6 +3,9 @@ package com.trydent.pantry.ui.cook
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
@@ -37,7 +40,7 @@ import com.trydent.pantry.ui.dev.FoodSafe
 import com.trydent.pantry.ui.timer.LocalStartTimer
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun CookScreen(id: String, factor: Double, system: UnitSystem, onClose: () -> Unit) {
     val ctx = LocalContext.current
@@ -101,7 +104,7 @@ fun CookScreen(id: String, factor: Double, system: UnitSystem, onClose: () -> Un
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Column(
-                    Modifier.widthIn(max = 720.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+                    Modifier.widthIn(max = 1100.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     when (page) {
@@ -110,29 +113,46 @@ fun CookScreen(id: String, factor: Double, system: UnitSystem, onClose: () -> Un
                         else -> {
                             val si = stepIdx[page - 1]
                             val step = view.steps[si]
-                            if (sectionFor[si].isNotBlank()) Text(sectionFor[si], style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                            Text(
-                                stepAnnotated(step, { l, s -> startTimer("${recipe.name} · $l", s) }),
-                                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 40.sp),
-                            )
-                            if (step.timers.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                step.timers.forEach { sp ->
-                                    val secs = maxOf(sp.maxSeconds, sp.minSeconds)
-                                    AssistChip(
-                                        onClick = { startTimer("${recipe.name} · ${sp.label}", secs) },
-                                        label = { Text("Timer ${formatDuration(secs.toLong())}") },
-                                        leadingIcon = { Icon(Icons.Default.Timer, null, Modifier.size(18.dp)) },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                    )
+                            val wide = LocalConfiguration.current.screenWidthDp >= 700
+                            val onTimer = { l: String, s: Int -> startTimer("${recipe.name} · $l", s) }
+                            val text: @Composable ColumnScope.() -> Unit = {
+                                if (sectionFor[si].isNotBlank()) Text(sectionFor[si], style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    stepAnnotated(step, onTimer),
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (wide) 32.sp else 28.sp, lineHeight = if (wide) 46.sp else 40.sp),
+                                )
+                            }
+                            val side: @Composable ColumnScope.() -> Unit = {
+                                if (step.timers.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    step.timers.forEach { sp ->
+                                        val secs = maxOf(sp.maxSeconds, sp.minSeconds)
+                                        AssistChip(
+                                            onClick = { onTimer(sp.label, secs) },
+                                            label = { Text("Timer ${formatDuration(secs.toLong())}") },
+                                            leadingIcon = { Icon(Icons.Default.Timer, null, Modifier.size(18.dp)) },
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                        )
+                                    }
+                                }
+                                val used = view.fullIngredients(si)
+                                val partial = view.partialIngredients(si)
+                                if (used.isNotEmpty() || partial.isNotEmpty()) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), shape = RoundedCornerShape(20.dp)) {
+                                    Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        if (used.isNotEmpty()) {
+                                            Text("You'll use", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            used.forEach { Text(view.ingredientTexts[it], style = MaterialTheme.typography.titleMedium) }
+                                        }
+                                        if (partial.isNotEmpty()) Text(
+                                            "Part of: " + partial.joinToString(", ") { view.parsed[it].name.ifBlank { view.ingredientTexts[it] } },
+                                            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
-                            val used = view.linkedIngredients(si)
-                            if (used.isNotEmpty()) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), shape = RoundedCornerShape(20.dp)) {
-                                Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("You'll use", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    used.forEach { Text(view.ingredientTexts[it], style = MaterialTheme.typography.titleMedium) }
-                                }
-                            }
+                            if (wide) Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+                                Column(Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(20.dp), content = text)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp), content = side)
+                            } else { text(); side() }
                         }
                     }
                 }
