@@ -61,7 +61,7 @@ function recipeBody(r) {
   const setFactor = (f) => { factors.set(r.id, f); store.notifyChanged(); };
   const catName = new Map(store.liveCategories().map((c) => [c.id, c.name]));
 
-  const meta = [["Prep", r.prepTime], ["Cook", r.cookTime], ["Total", r.totalTime], ["Difficulty", r.difficulty]].filter(([, v]) => v);
+  const meta = [["Prep", tidyTime(r.prepTime)], ["Cook", tidyTime(r.cookTime)], ["Total", tidyTime(r.totalTime)], ["Difficulty", r.difficulty]].filter(([, v]) => v);
 
   const controls = h("div", { class: "scaling" },
     base ? h("div", { class: "stepper" },
@@ -117,3 +117,14 @@ function recipeBody(r) {
     r.nutrition ? h("section", { class: "notes" }, h("h2", {}, "Nutrition"), h("p", { class: "pre" }, r.nutrition)) : null);
 }
 void UnitSystem; void isHeaderLine; void Format;
+
+// "20minutes minutes" -> "20 min", "1 hour 5 minutes" -> "1 hr 5 min"; anything else unchanged (matches TimeText.kt).
+export function tidyTime(raw) {
+  const t = (raw || "").trim();
+  const re = /(\d+(?:[.,]\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b/gi;
+  const parts = [...t.matchAll(re)];
+  if (!parts.length) return t;
+  const rest = t.replace(re, "");
+  if (!/^(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s|and|,|\s)*$/i.test(rest)) return t;
+  return parts.map((m) => `${m[1]} ${{ h: "hr", m: "min" }[m[2][0].toLowerCase()] || "sec"}`).join(" ");
+}
