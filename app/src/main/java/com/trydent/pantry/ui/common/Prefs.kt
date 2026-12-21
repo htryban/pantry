@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.trydent.pantry.core.food.UnitSystem
@@ -33,6 +34,21 @@ class Prefs(private val context: Context) {
     /** Unfolded: the tab dock is a card down the right side (true, the default) or a pill across the top. */
     val dockSide: Flow<Boolean> = context.uiStore.data.map { it[dockSideKey] ?: true }
     suspend fun setDockSide(side: Boolean) { context.uiStore.edit { it[dockSideKey] = side } }
+
+    private val staplesKey = booleanPreferencesKey("pantry_staples_dismissed")
+    /** The Pantry tab's "add common staples" card was dismissed or used. */
+    val staplesCardDismissed: Flow<Boolean> = context.uiStore.data.map { it[staplesKey] ?: false }
+    suspend fun setStaplesCardDismissed(v: Boolean) { context.uiStore.edit { it[staplesKey] = v } }
+
+    private val askServingsKey = intPreferencesKey("ask_servings")
+    /** Last servings used in the Ask screen. */
+    val askServings: Flow<Int> = context.uiStore.data.map { it[askServingsKey] ?: 4 }
+    suspend fun setAskServings(n: Int) { context.uiStore.edit { it[askServingsKey] = n } }
+
+    private val receiptAiKey = booleanPreferencesKey("receipt_ai_cleanup")
+    /** Receipt scan: clean up the OCR text with the AI assistant when it is set up. */
+    val receiptAi: Flow<Boolean> = context.uiStore.data.map { it[receiptAiKey] ?: true }
+    suspend fun setReceiptAi(v: Boolean) { context.uiStore.edit { it[receiptAiKey] = v } }
 
     suspend fun setUnitSystem(s: UnitSystem) { context.uiStore.edit { it[unitKey] = s.name } }
 }

@@ -82,3 +82,38 @@ data class CategoryList(val items: List<Category> = emptyList())
 
 @Serializable
 data class GroceryList(val items: List<GroceryItem> = emptyList())
+
+/** Where a pantry item lives; drives grouping in the Pantry tab. */
+@Serializable
+enum class PantryLocation { PANTRY, FRIDGE, FREEZER, SPICES, OTHER }
+
+/** IN_STOCK = have it; LOW = running low (still counts as "have", suggested for the grocery list);
+ *  OUT = used up but remembered, so it can be re-added or put on the grocery list in one tap. */
+@Serializable
+enum class PantryStatus { IN_STOCK, LOW, OUT }
+
+@Serializable
+data class PantryItem(
+    val id: String,
+    /** Display name as the user wrote it ("Crushed tomatoes"). */
+    val name: String,
+    /** Normalised ingredient name used for matching against recipes ("crushed tomato"); see core.food.PantryMatch. */
+    val key: String = "",
+    val location: PantryLocation = PantryLocation.PANTRY,
+    val status: PantryStatus = PantryStatus.IN_STOCK,
+    /** Optional amount on hand; null = just "have it". */
+    val quantity: Double? = null,
+    val unit: String? = null,                         // core.food unit id, or free text like "can"
+    /** Free text ("28 oz can", "opened 12/3"). */
+    val note: String = "",
+    /** Always assumed on hand (salt, pepper, water, oil...): never reported missing. */
+    val staple: Boolean = false,
+    /** Where it came from: "manual", "receipt", "grocery". */
+    val source: String = "manual",
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+    val deleted: Boolean = false,
+)
+
+@Serializable
+data class PantryList(val items: List<PantryItem> = emptyList())

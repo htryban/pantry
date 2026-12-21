@@ -2,6 +2,7 @@ package com.trydent.pantry.data
 
 import com.trydent.pantry.model.Category
 import com.trydent.pantry.model.GroceryItem
+import com.trydent.pantry.model.PantryItem
 import com.trydent.pantry.model.Recipe
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,7 @@ class InMemoryRepository : PantryRepository {
     override val recipes = MutableStateFlow<List<Recipe>>(emptyList())
     override val categories = MutableStateFlow<List<Category>>(emptyList())
     override val grocery = MutableStateFlow<List<GroceryItem>>(emptyList())
+    override val pantry = MutableStateFlow<List<PantryItem>>(emptyList())
     override val syncState: StateFlow<SyncState> = MutableStateFlow(SyncState.SignedOut)
     private val photos = HashMap<String, File>()
 
@@ -38,5 +40,12 @@ class InMemoryRepository : PantryRepository {
         grocery.update { l -> l.filterNot { it.id in ids } + items }
     }
     override suspend fun deleteGroceryItems(ids: List<String>) = grocery.update { l -> l.filterNot { it.id in ids } }
+    override suspend fun savePantryItems(items: List<PantryItem>) {
+        val now = System.currentTimeMillis()
+        val fixed = items.map { it.copy(key = it.key.ifBlank { com.trydent.pantry.core.food.PantryMatch.key(it.name) }, updatedAt = now, deleted = false) }
+        val ids = fixed.map { it.id }.toSet()
+        pantry.update { l -> l.filterNot { it.id in ids } + fixed }
+    }
+    override suspend fun deletePantryItems(ids: List<String>) = pantry.update { l -> l.filterNot { it.id in ids } }
     override fun requestSync() {}
 }

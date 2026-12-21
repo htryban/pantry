@@ -1,0 +1,267 @@
+package com.trydent.pantry.core.ai
+
+import com.trydent.pantry.core.receipt.ReceiptItem
+import com.trydent.pantry.model.PantryItem
+import com.trydent.pantry.model.PantryLocation
+import com.trydent.pantry.model.PantryStatus
+import com.trydent.pantry.model.Recipe
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import java.util.UUID
+
+/** Compact view of a saved recipe sent to the model: callers pass the top ~40 ranked locally. */
+data class RecipeBrief(val id: String, val name: String, val ingredientKeys: List<String>)
+
+/** Which suggestion groups to ask for. */
+enum class SuggestMode { ALL, MAKE_NOW, QUICK_TRIP, WITH_SWAPS }
+
+@Serializable
+data class Substitution(val use: String = "", val instead: String = "", val note: String = "")
+
+@Serializable
+data class GeneratedRecipe(
+    val ingredients: List<String> = emptyList(),
+    val directions: List<String> = emptyList(),
+    val prepTime: String = "",
+    val cookTime: String = "",
+    val servings: String = "",
+)
+
+@Serializable
+data class Suggestion(
+    val title: String = "",
+    val description: String = "",
+    val cuisine: String = "",
+    /** Id of one of the saved recipes passed in, else "" (then [recipe] holds a generated one). */
+    val savedRecipeId: String = "",
+    /** Items to buy, with amounts ("1 can (14 oz) coconut milk"); quickTrip group. */
+    val missing: List<String> = emptyList(),
+    /** swaps group. */
+    val substitutions: List<Substitution> = emptyList(),
+    /** Present (non-empty ingredients) only for generated dishes. */
+    val recipe: GeneratedRecipe = GeneratedRecipe(),
+) {
+    val isSaved: Boolean get() = savedRecipeId.isNotBlank()
+}
+
+@Serializable
+data class Suggestions(
+    val makeNow: List<Suggestion> = emptyList(),
+    val quickTrip: List<Suggestion> = emptyList(),
+    val withSwaps: List<Suggestion> = emptyList(),
+    /** Optional one-line remark from the model (e.g. "Pantry is light on proteins"). */
+    val note: String = "",
+) {
+    val isEmpty: Boolean get() = makeNow.isEmpty() && quickTrip.isEmpty() && withSwaps.isEmpty()
+}
+
+@Serializable
+private data class ReceiptReply(val items: List<ReceiptReplyItem> = emptyList())
+
+@Serializable
+private data class ReceiptReplyItem(
+    val name: String = "",
+    val quantity: Double = 0.0,
+    val unit: String = "",
+    val size: String = "",
+    val location: String = "PANTRY",
+)
+
+/**
+ * AI features on top of an [AiClient]. All functions throw [AiException] (typed failure) when the
+ * request fails; parse problems surface as AiResult.BadResponse.
+ *
+ * Typical: `Ai.clientFor(config)?.let { PantryChef(it) }`.
+ */
+class PantryChef(private val client: AiClient) {
+
+    suspend fun suggest(
+        query: String,
+        servings: Int,
+        pantry: List<PantryItem>,
+        savedRecipes: List<RecipeBrief>,
+        mode: SuggestMode = SuggestMode.ALL,
+    ): Suggestions {
+        val req = buildSuggestRequest(query, servings, pantry, savedRecipes, mode)
+        val json = unwrap(client.complete(req))
+        return parseSuggestions(json, savedRecipes.map { it.id }.toSet())
+    }
+
+    /** Cleans a receipt into food items from OCR text and/or a JPEG photo (at least one). */
+    suspend fun parseReceipt(ocrText: String?, image: ByteArray?): List<ReceiptItem> {
+        val req = buildReceiptRequest(ocrText, image)
+        return parseReceiptReply(unwrap(client.complete(req)))
+    }
+
+    private fun unwrap(r: AiResult): String = when (r) {
+        is AiResult.Success -> r.json
+        is AiResult.Failure -> throw AiException(r)
+    }
+
+    companion object {
+        const val SYSTEM_SUGGEST = """You are a practical home-cooking assistant inside a pantry app. The user gives their pantry, a request, and a number of servings. Suggest dishes they can actually cook.
+
+Rules:
+- Respect the user's request (cuisine, meal, diet, time, mood). If the request is empty, suggest varied everyday dinners.
+- Never invent pantry items. Only treat an ingredient as on hand if it is in the pantry list or the "always on hand" staples (salt, pepper, water, cooking oil, and similar). Items marked (low) may not cover a big recipe; items marked (out) are not available.
+- Three groups. "makeNow": every ingredient is already on hand. "quickTrip": needs 1 to 3 extra ingredients from a store; list each in "missing" with an amount, e.g. "1 lb ground beef". "withSwaps": would be a good dish if a pantry item replaces a missing ingredient; list each in "substitutions" as use=<pantry item>, instead=<ingredient it replaces>, note=<short reason or effect on the dish>. Put a dish in only one group. Return at most 3 dishes per requested group; fewer, or none, is fine if nothing sensible fits. Leave groups that were not requested empty.
+- Prefer a saved recipe when it fits: set "savedRecipeId" to its exact id from the saved list and leave "recipe" with empty lists. Otherwise set "savedRecipeId" to "" and write a full simple recipe in "recipe". Toss-together dishes are fine but must be sensible and tasty, not random combinations.
+- Recipe ingredients are plain lines with amounts scaled to the requested servings (e.g. "1 1/2 cups cooked rice"). Use US units (cups, tbsp, oz, lb, F) unless the request implies metric. Directions are short, clear steps. prepTime and cookTime like "10 min"; servings like "4 servings".
+- "missing" and "substitutions" must be empty when they don't apply. "title" is a short dish name, "description" one sentence, "cuisine" one or two words (or "").
+- Reply with the JSON object only."""
+
+        const val SYSTEM_RECEIPT = """You turn grocery receipts into a clean list of food items for a pantry app. The input is OCR text and/or a photo of a receipt.
+
+Rules:
+- Expand store abbreviations into plain food names in lower case ("GV CRSHD TOM 28OZ" -> "crushed tomatoes", size "28 oz"). Drop brand names unless they define the product.
+- Skip everything that is not food or drink: bags, bottle deposits, tax, totals, payment lines, coupons and discounts, cleaning and paper goods, pet food, health and beauty items, gift cards.
+- quantity is the number of packages bought (1 if not shown), or the weight for weighed produce/meat with unit "lb" or "kg". unit is "" for plain counts. size is the package size as printed ("28 oz", "12 ct") or "".
+- location is where it is normally stored: PANTRY (shelf-stable, produce that keeps), FRIDGE (dairy, eggs, meat, fresh herbs, leafy greens), FREEZER (frozen items), SPICES (dried herbs and spices, seasonings), or OTHER.
+- Merge duplicate lines. Do not invent items. If unsure whether something is food, leave it out.
+- Reply with the JSON object only."""
+
+        val LOCATIONS = PantryLocation.entries.map { it.name }
+
+        val suggestionSchema: JsonObject = run {
+            val sub = SchemaUtil.obj("use" to SchemaUtil.str(), "instead" to SchemaUtil.str(), "note" to SchemaUtil.str())
+            val recipe = SchemaUtil.obj(
+                "ingredients" to SchemaUtil.arr(SchemaUtil.str()),
+                "directions" to SchemaUtil.arr(SchemaUtil.str()),
+                "prepTime" to SchemaUtil.str(), "cookTime" to SchemaUtil.str(), "servings" to SchemaUtil.str(),
+            )
+            val sug = SchemaUtil.obj(
+                "title" to SchemaUtil.str(), "description" to SchemaUtil.str(), "cuisine" to SchemaUtil.str(),
+                "savedRecipeId" to SchemaUtil.str("Exact id from the saved list, or empty"),
+                "missing" to SchemaUtil.arr(SchemaUtil.str()),
+                "substitutions" to SchemaUtil.arr(sub),
+                "recipe" to recipe,
+            )
+            SchemaUtil.obj(
+                "makeNow" to SchemaUtil.arr(sug), "quickTrip" to SchemaUtil.arr(sug), "withSwaps" to SchemaUtil.arr(sug),
+                "note" to SchemaUtil.str(),
+            )
+        }
+
+        val receiptSchema: JsonObject = SchemaUtil.obj(
+            "items" to SchemaUtil.arr(
+                SchemaUtil.obj(
+                    "name" to SchemaUtil.str(), "quantity" to SchemaUtil.num(), "unit" to SchemaUtil.str(),
+                    "size" to SchemaUtil.str(), "location" to SchemaUtil.enumOf(LOCATIONS),
+                ),
+            ),
+        )
+
+        /** Pantry as compact lines: "crushed tomatoes | 2 can | low | PANTRY". Staples listed once at the end. */
+        fun pantryLines(pantry: List<PantryItem>): String {
+            val live = pantry.filter { !it.deleted }
+            val sb = StringBuilder()
+            for (p in live.filter { !it.staple }.sortedBy { it.location }) {
+                sb.append(p.name.trim())
+                val q = p.quantity?.let { fmt(it) + (p.unit?.let { u -> " $u" } ?: "") }
+                if (q != null) sb.append(" | ").append(q)
+                when (p.status) {
+                    PantryStatus.LOW -> sb.append(" (low)")
+                    PantryStatus.OUT -> sb.append(" (out)")
+                    PantryStatus.IN_STOCK -> {}
+                }
+                if (p.note.isNotBlank()) sb.append(" | ").append(p.note.trim().take(40))
+                sb.append('\n')
+            }
+            val staples = live.filter { it.staple }.joinToString(", ") { it.name.trim() }
+            if (staples.isNotEmpty()) sb.append("Always on hand: ").append(staples).append('\n')
+            return sb.toString().trimEnd()
+        }
+
+        private fun fmt(d: Double) = if (d == Math.floor(d)) d.toLong().toString() else "%.2f".format(java.util.Locale.US, d).trimEnd('0').trimEnd('.')
+
+        fun buildSuggestRequest(
+            query: String, servings: Int, pantry: List<PantryItem>, saved: List<RecipeBrief>, mode: SuggestMode,
+        ): AiRequest {
+            val groups = when (mode) {
+                SuggestMode.ALL -> "makeNow, quickTrip, withSwaps"
+                SuggestMode.MAKE_NOW -> "makeNow only"
+                SuggestMode.QUICK_TRIP -> "quickTrip only"
+                SuggestMode.WITH_SWAPS -> "withSwaps only"
+            }
+            val user = buildString {
+                append("Request: ").append(query.trim().ifEmpty { "(none, suggest varied dinners)" }).append('\n')
+                append("Servings: ").append(servings.coerceIn(1, 50)).append('\n')
+                append("Groups to fill: ").append(groups).append("\n\n")
+                append("PANTRY:\n").append(pantryLines(pantry).ifEmpty { "(empty)" }).append("\n\n")
+                append("SAVED RECIPES (id | name | main ingredients):\n")
+                if (saved.isEmpty()) append("(none)") else saved.take(40).forEach {
+                    append(it.id).append(" | ").append(it.name.trim()).append(" | ").append(it.ingredientKeys.take(12).joinToString(", ")).append('\n')
+                }
+            }.trimEnd()
+            return AiRequest(SYSTEM_SUGGEST, user, emptyList(), "pantry_suggestions", suggestionSchema, maxTokens = 6000)
+        }
+
+        fun buildReceiptRequest(ocrText: String?, image: ByteArray?): AiRequest {
+            require(!ocrText.isNullOrBlank() || image != null) { "Need OCR text or an image" }
+            val user = buildString {
+                if (!ocrText.isNullOrBlank()) append("OCR text of the receipt:\n").append(ocrText.take(12000))
+                else append("The receipt is in the attached photo.")
+                if (image != null && !ocrText.isNullOrBlank()) append("\n\n(The photo is attached too; prefer it where the OCR text is garbled.)")
+            }
+            return AiRequest(SYSTEM_RECEIPT, user, listOfNotNull(image), "receipt_items", receiptSchema, maxTokens = 4000)
+        }
+
+        /** Parses model JSON; drops suggestions that are neither a known saved recipe nor have a recipe. */
+        fun parseSuggestions(json: String, savedIds: Set<String>): Suggestions {
+            val raw = try { aiJson.decodeFromString(Suggestions.serializer(), json) } catch (e: Exception) {
+                throw AiException(AiResult.BadResponse("Couldn't read the suggestions: ${e.message?.take(120)}"))
+            }
+            fun clean(list: List<Suggestion>) = list.mapNotNull { s ->
+                val id = s.savedRecipeId.trim().takeIf { it in savedIds }.orEmpty()
+                val hasRecipe = s.recipe.ingredients.isNotEmpty()
+                if (s.title.isBlank() || (id.isEmpty() && !hasRecipe)) null
+                else s.copy(
+                    savedRecipeId = id,
+                    recipe = if (id.isNotEmpty()) GeneratedRecipe() else s.recipe,
+                    missing = s.missing.filter { it.isNotBlank() },
+                    substitutions = s.substitutions.filter { it.use.isNotBlank() && it.instead.isNotBlank() },
+                )
+            }
+            return Suggestions(clean(raw.makeNow), clean(raw.quickTrip), clean(raw.withSwaps), raw.note.trim())
+        }
+
+        fun parseReceiptReply(json: String): List<ReceiptItem> {
+            val reply = try { aiJson.decodeFromString(ReceiptReply.serializer(), json) } catch (e: Exception) {
+                throw AiException(AiResult.BadResponse("Couldn't read the receipt items: ${e.message?.take(120)}"))
+            }
+            return reply.items.mapNotNull { i ->
+                val name = i.name.trim().lowercase()
+                if (name.length < 2) return@mapNotNull null
+                ReceiptItem(
+                    name = name,
+                    quantity = i.quantity.takeIf { it > 0 } ?: 1.0,
+                    unit = i.unit.trim().ifEmpty { null },
+                    size = i.size.trim(),
+                    location = PantryLocation.entries.firstOrNull { it.name.equals(i.location.trim(), true) } ?: PantryLocation.PANTRY,
+                    confidence = 0.85f,
+                    raw = "",
+                )
+            }
+        }
+    }
+}
+
+/** Turns a generated (non-saved) suggestion into a Recipe ready to save; null for saved-recipe suggestions. */
+fun Suggestion.toRecipe(now: Long = System.currentTimeMillis()): Recipe? {
+    if (recipe.ingredients.isEmpty()) return null
+    val count = Regex("\\d+(\\.\\d+)?").find(recipe.servings)?.value?.toDoubleOrNull()
+    return Recipe(
+        id = UUID.randomUUID().toString(),
+        name = title,
+        description = description,
+        ingredients = recipe.ingredients,
+        directions = recipe.directions,
+        servings = recipe.servings,
+        servingsCount = count,
+        prepTime = recipe.prepTime,
+        cookTime = recipe.cookTime,
+        sourceName = "Pantry AI",
+        createdAt = now,
+        updatedAt = now,
+    )
+}

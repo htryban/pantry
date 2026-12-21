@@ -24,6 +24,7 @@ import com.trydent.pantry.PantryApp
 import com.trydent.pantry.model.GroceryItem
 import com.trydent.pantry.ui.common.LocalDockOnTop
 import com.trydent.pantry.ui.common.Scaffold
+import com.trydent.pantry.ui.pantry.PantryOps
 import kotlinx.coroutines.launch
 
 private val aisleOrder = listOf("Produce", "Meat & Seafood", "Dairy & Eggs", "Bakery", "Pantry", "Spices",
@@ -36,6 +37,7 @@ fun GroceryScreen(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val items by repo.grocery.collectAsState()
     var text by remember { mutableStateOf("") }
+    val snackbar = remember { SnackbarHostState() }
     val unchecked = items.filter { !it.checked }.sortedBy { it.order }
     val checked = items.filter { it.checked }.sortedBy { it.name }
     val grouped = unchecked.groupBy { it.aisle.ifBlank { "Other" } }
@@ -48,14 +50,23 @@ fun GroceryScreen(modifier: Modifier = Modifier) {
         scope.launch { GroceryOps.addManual(repo, t) }
     }
 
-    Scaffold(modifier) { pad ->
+    Scaffold(modifier, snackbarHost = { SnackbarHost(snackbar) }) { pad ->
     val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(Modifier.widthIn(max = 640.dp).fillMaxSize()
         .padding(top = pad.calculateTopPadding(), start = pad.calculateStartPadding(dir), end = pad.calculateEndPadding(dir))) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp, top = if (LocalDockOnTop.current) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Grocery list", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            if (checked.isNotEmpty()) TextButton(onClick = { scope.launch { repo.deleteGroceryItems(checked.map { it.id }) } }) { Text("Clear checked") }
+        }
+        if (checked.isNotEmpty()) Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    scope.launch {
+                        val moved = PantryOps.moveCheckedToPantry(repo, checked)
+                        val r = snackbar.showSnackbar("Moved ${moved.count} item${if (moved.count == 1) "" else "s"} to the pantry", "Undo")
+                        if (r == SnackbarResult.ActionPerformed) PantryOps.undoMove(repo, moved)
+                    }
+                }) { Text("Move to pantry") }
+                TextButton(onClick = { scope.launch { repo.deleteGroceryItems(checked.map { it.id }) } }) { Text("Clear checked") }
         }
         OutlinedTextField(
             text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), singleLine = true,

@@ -34,6 +34,9 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.trydent.pantry.PantryApp
+import com.trydent.pantry.core.food.MatchResult
+import com.trydent.pantry.core.food.MatchStatus
+import com.trydent.pantry.core.food.PantryMatch
 import com.trydent.pantry.core.food.UnitSystem
 import com.trydent.pantry.model.Recipe
 import com.trydent.pantry.ui.common.*
@@ -80,6 +83,11 @@ fun RecipeDetailScreen(
 
     if (recipe == null) { Box(Modifier.fillMaxSize()); return }
     val view = remember(recipe, factor, system) { RecipeView(recipe, factor, system) }
+    val pantry by repo.pantry.collectAsState()
+    // Per ingredient line: have / low / missing against the pantry. Null when the pantry is empty (nothing to compare).
+    val matches: List<MatchResult>? = remember(recipe.ingredients, pantry) {
+        if (pantry.isEmpty()) null else PantryMatch.matchAll(recipe.ingredients, pantry)
+    }
     val base = recipe.servingsCount ?: FoodSafe.servings(recipe.servings)
 
     Scaffold(
@@ -139,7 +147,17 @@ fun RecipeDetailScreen(
                 }
 
                 val ingredientsPanel: @Composable () -> Unit = {
-                    IngredientsPanel(view, checks,
+                    IngredientsPanel(view, checks, matches,
+                        onAddPantryGaps = { includeLow ->
+                            scope.launch {
+                                val items = view.scaled.filterIndexed { i, p ->
+                                    val st = matches?.getOrNull(i)?.status
+                                    !p.isHeader && (st == MatchStatus.MISSING || (includeLow && st == MatchStatus.LOW))
+                                }
+                                val n = GroceryOps.addIngredients(repo, recipe.id, items)
+                                snackbar.showSnackbar(if (n == 0) "Nothing to add" else "Added $n item${if (n == 1) "" else "s"} to the grocery list")
+                            }
+                        },
                         onToggle = { i, c -> fileRepo.setChecked(id, i, c) },
                         onClear = { fileRepo.clearChecked(id) },
                         onAddToGrocery = {
@@ -238,7 +256,7 @@ private fun ScalingControls(base: Double?, factor: Double, onFactor: (Double) ->
 }
 
 @Composable
-private fun IngredientsPanel(view: RecipeView, checks: Set<Int>, onToggle: (Int, Boolean) -> Unit, onClear: () -> Unit, onAddToGrocery: () -> Unit) {
+private fun IngredientsPanel(view: RecipeView, checks: Set<Int>, matches: List<MatchResult>?, onAddPantryGaps: (includeLow: Boolean) -> Unit, onToggle: (Int, Boolean) -> Unit, onClear: () -> Unit, onAddToGrocery: () -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Ingredients", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -258,11 +276,24 @@ private fun IngredientsPanel(view: RecipeView, checks: Set<Int>, onToggle: (Int,
                     Checkbox(checked, null, modifier = Modifier.padding(horizontal = 4.dp))
                     Text(view.ingredientTexts[i], style = MaterialTheme.typography.bodyLarge,
                         textDecoration = if (checked) LineThrough else null,
-                        modifier = Modifier.alpha(if (checked) 0.5f else 1f).padding(vertical = 6.dp))
+                        modifier = Modifier.alpha(if (checked) 0.5f else 1f).padding(vertical = 6.dp).weight(1f, fill = false))
+                    when (matches?.getOrNull(i)?.status) {
+                        MatchStatus.HAVE, MatchStatus.STAPLE -> Icon(Icons.Default.CheckCircle, "In your pantry",
+                            Modifier.padding(start = 8.dp, end = 4.dp).size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                        MatchStatus.LOW -> Icon(Icons.Default.RemoveCircle, "Running low",
+                            Modifier.padding(start = 8.dp, end = 4.dp).size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+                        else -> {}
+                    }
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
+        val missing = matches?.count { it.status == MatchStatus.MISSING } ?: 0
+        val low = matches?.count { it.status == MatchStatus.LOW } ?: 0
+        if (missing > 0) FilledTonalButton(onClick = { onAddPantryGaps(false) }) {
+            Icon(Icons.Default.Kitchen, null); Spacer(Modifier.width(8.dp)); Text("Add missing to grocery list ($missing)")
+        }
+        if (low > 0) TextButton(onClick = { onAddPantryGaps(true) }) { Text("Add missing and running low (${missing + low})") }
         FilledTonalButton(onClick = onAddToGrocery, enabled = view.parsed.any { !it.isHeader }) {
             Icon(Icons.Default.AddShoppingCart, null); Spacer(Modifier.width(8.dp)); Text("Add unchecked to grocery list")
         }

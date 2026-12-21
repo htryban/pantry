@@ -17,6 +17,16 @@ server and no account to create.
   Quantities written inside steps scale too. Long-press a step to choose its ingredients yourself.
 - **Ingredient checklist** and **grocery list:** check off what you have and send the rest to a
   grocery list, merged across recipes and grouped by aisle.
+- **Pantry:** keep track of what you have (in stock, low, out, with an optional amount). Recipes show
+  which ingredients you already have, "Add missing to grocery list" adds only the rest, and
+  "What can I make?" lists the recipes you can cook now or are one or two items away from.
+  Checked-off groceries move to the pantry in one tap.
+- **Receipt scanning:** photograph a grocery receipt; the text is read on the phone and you tick
+  what to add to the pantry.
+- **Optional AI assistant:** bring your own key for Claude, OpenAI or Gemini, or point it at your own
+  OpenAI-compatible server (Ollama, LM Studio, llama.cpp...). Ask for ideas like "Italian, quick,
+  for 4" and get dishes you can make now, ones that need a short shopping trip, and ones with
+  swaps; it can also tidy up scanned receipts. Off by default; keys stay on the device.
 - **Cook mode:** one step per page, swipe through, screen stays on. Times in steps start timers
   that keep running in the background and ring when done.
 - **Categories:** meal types (Breakfast, Dinner, Dessert…) and cuisines, as many per recipe as you like.

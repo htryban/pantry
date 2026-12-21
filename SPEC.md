@@ -59,6 +59,7 @@ Files in Drive `appDataFolder` (flat, no folders):
 | `photo-<id>-<hash8>.jpg` | JPEG for `Recipe.photo` (name changes when the picture changes; old one deleted) |
 | `categories.json` | `CategoryList` |
 | `grocery.json` | `GroceryList` |
+| `pantry.json` | `PantryList` (merged item-by-item like grocery) |
 
 - JSON: kotlinx.serialization defaults (`encodeDefaults = true`, `ignoreUnknownKeys = true`), UTF-8.
   Unknown fields must survive a round trip where practical (web keeps them by spreading objects).
@@ -104,3 +105,26 @@ minimal and list it in your report (the lead merges these by hand).
 - Do not install on the phone or run `android ...` commands unless your task says so; the lead installs and
   tests on device. (If allowed: `pm install --user 0` only.)
 - No git commits; the lead commits.
+
+## Pantry feature (v2, 2026-12-20)
+
+User decisions: per item "have/low/out" by default with an optional quantity; AI is optional bring-your-own-key
+(Claude, OpenAI, Gemini, or a custom OpenAI-compatible server such as a local Hermes/Ollama box on the LAN or
+Tailscale); keys stay on the device (Android Keystore-encrypted), never synced; Android first, web later (the
+web keeps `pantry.json` intact on round trips). With no key everything except AI suggestions and AI receipt
+cleanup still works.
+
+- Pantry tab (4th dock tab): items grouped by location, status toggle, optional quantity, search, quick add
+  with autocomplete from ingredient names in the user's recipes, staples (salt, pepper, water, oil, ...).
+- Recipe detail: each ingredient marked have/low/missing against the pantry (core.food.PantryMatch);
+  "Add missing to grocery list" adds only the missing ones (scaled amounts).
+- Recipe list: "Can make" filter / missing-count badge.
+- Grocery: "Move checked to pantry" after shopping.
+- Receipt scan: on-device OCR (ML Kit text recognition, offline) -> rule-based line parser -> review screen
+  (user ticks what to add). With an AI key, the receipt photo/OCR text is cleaned up by the model instead.
+- Ask (AI): natural-language request + servings -> suggestions in three groups: make now (all in pantry),
+  short shopping trip (1-3 missing), with swaps (substitutions from the pantry). Saved recipes are ranked
+  locally first and sent along; the model may also invent "toss-together" recipes, which can be saved.
+
+Code areas: core/food/PantryMatch.kt (pure), data + sync for pantry.json, ui/pantry/, core/ai/ (provider
+clients, prompts, key store), core/receipt/ (OCR text -> items parser).

@@ -109,4 +109,22 @@ class LocalStoreTest {
         assertEquals("theirs", s.recipe("r1")!!.name)
         assertTrue("r1" !in s.metaSnapshot().dirtyRecipes)
     }
+
+    @Test fun pantrySaveDeleteBackupRoundTrip() = runBlocking {
+        val (s, dir) = open(); s.awaitLoaded()
+        s.savePantryItems(listOf(PantryItem("p1", "Crushed Tomatoes"), PantryItem("p2", "Flour", key = "flour")))
+        assertEquals("crushed tomato", s.pantry.value.first { it.id == "p1" }.key)
+        assertTrue(s.metaSnapshot().dirtyPantry)
+        val out = ByteArrayOutputStream(); s.exportBackup(out)
+        s.deletePantryItems(listOf("p2"))
+        assertEquals(listOf("p1"), s.pantry.value.map { it.id })
+        val (s2, _) = open(dir); s2.awaitLoaded()
+        assertEquals(listOf("p1"), s2.pantry.value.map { it.id })
+        // the backup predates the delete, so the tombstone wins on restore
+        s2.restoreBackup(ByteArrayInputStream(out.toByteArray()))
+        assertEquals(listOf("p1"), s2.pantry.value.map { it.id })
+        val (s3, _) = open(); s3.awaitLoaded()
+        s3.restoreBackup(ByteArrayInputStream(out.toByteArray()))
+        assertEquals(setOf("p1", "p2"), s3.pantry.value.map { it.id }.toSet())
+    }
 }

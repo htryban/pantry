@@ -2,6 +2,7 @@ package com.trydent.pantry.sync
 
 import com.trydent.pantry.model.Category
 import com.trydent.pantry.model.GroceryItem
+import com.trydent.pantry.model.PantryItem
 import com.trydent.pantry.model.Recipe
 
 /** Who wins a merge of one object. */
@@ -39,6 +40,9 @@ object Merge {
         mergeItems(local, remote, { it.id }, { it.updatedAt }, { it.deleted }, now)
 
     fun grocery(local: List<GroceryItem>, remote: List<GroceryItem>, now: Long? = null): List<GroceryItem> =
+        mergeItems(local, remote, { it.id }, { it.updatedAt }, { it.deleted }, now)
+
+    fun pantry(local: List<PantryItem>, remote: List<PantryItem>, now: Long? = null): List<PantryItem> =
         mergeItems(local, remote, { it.id }, { it.updatedAt }, { it.deleted }, now)
 
     private fun <T : Any> mergeItems(

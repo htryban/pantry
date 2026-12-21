@@ -14,6 +14,7 @@ data class SyncMeta(
     val dirtyRecipes: Set<String> = emptySet(),
     val dirtyCategories: Boolean = false,
     val dirtyGrocery: Boolean = false,
+    val dirtyPantry: Boolean = false,
     val lastSync: Long = 0,
     /** Google account the [files] ids belong to. */
     val account: String? = null,
@@ -26,4 +27,6 @@ data class DirtySnapshot(
     val categoriesRev: Int,
     val grocery: List<com.trydent.pantry.model.GroceryItem>?,
     val groceryRev: Int,
+    val pantry: List<com.trydent.pantry.model.PantryItem>? = null,
+    val pantryRev: Int = 0,
 )

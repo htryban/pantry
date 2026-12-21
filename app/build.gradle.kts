@@ -24,6 +24,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // ML Kit OCR ships an ~11 MB native lib per ABI; 64-bit ARM covers current phones and tablets.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -90,6 +92,9 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.jsoup)
     implementation(libs.work.runtime)
+    implementation(libs.anthropic.java)
+    implementation(libs.mlkit.text)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
 }

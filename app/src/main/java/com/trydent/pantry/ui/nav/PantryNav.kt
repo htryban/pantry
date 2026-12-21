@@ -53,6 +53,10 @@ import com.trydent.pantry.ui.detail.RecipeDetailScreen
 import com.trydent.pantry.ui.dev.FoodSafe
 import com.trydent.pantry.ui.editor.EditorScreen
 import com.trydent.pantry.ui.grocery.GroceryScreen
+import com.trydent.pantry.ui.pantry.PantryScreen
+import com.trydent.pantry.ui.pantry.AskScreen
+import com.trydent.pantry.ui.pantry.ReceiptScanScreen
+import com.trydent.pantry.ui.ai.AiSettingsScreen
 import com.trydent.pantry.ui.imports.ImportUrlScreen
 import com.trydent.pantry.ui.recipes.RecipesPane
 import com.trydent.pantry.ui.settings.SettingsScreen
@@ -66,6 +70,9 @@ import com.trydent.pantry.ui.timer.TimersPill
 @Serializable data class ImportUrl(val url: String?) : Route
 @Serializable data class Cook(val id: String, val factor: Double, val system: UnitSystem) : Route
 @Serializable data object Categories : Route
+@Serializable data object Ask : Route
+@Serializable data object AiSettings : Route
+@Serializable data object ReceiptScan : Route
 
 private val navConfig = SavedStateConfiguration {
     serializersModule = SerializersModule {
@@ -76,6 +83,9 @@ private val navConfig = SavedStateConfiguration {
             subclass(ImportUrl::class, ImportUrl.serializer())
             subclass(Cook::class, Cook.serializer())
             subclass(Categories::class, Categories.serializer())
+            subclass(Ask::class, Ask.serializer())
+            subclass(AiSettings::class, AiSettings.serializer())
+            subclass(ReceiptScan::class, ReceiptScan.serializer())
         }
     }
 }
@@ -121,6 +131,9 @@ fun PantryRoot(sharedText: String?, onSharedConsumed: () -> Unit, openedFile: Ur
                             onEdit = { push(Editor(it)) },
                             onCook = { id, f, s -> push(Cook(id, f, s)) },
                             onCategories = { push(Categories) },
+                            onAsk = { push(Ask) },
+                            onScanReceipt = { push(ReceiptScan) },
+                            onAiSettings = { push(AiSettings) },
                         )
                     }
                     entry<Detail> { r ->
@@ -140,6 +153,9 @@ fun PantryRoot(sharedText: String?, onSharedConsumed: () -> Unit, openedFile: Ur
                     }
                     entry<Cook> { r -> CookScreen(r.id, r.factor, r.system, onClose = ::pop) }
                     entry<Categories> { CategoriesScreen(onBack = ::pop) }
+                    entry<Ask> { AskScreen(onBack = ::pop, onOpenRecipe = { push(Detail(it)) }, onAiSettings = { push(AiSettings) }) }
+                    entry<AiSettings> { AiSettingsScreen(onBack = ::pop) }
+                    entry<ReceiptScan> { ReceiptScanScreen(onBack = ::pop, onAiSettings = { push(AiSettings) }) }
                 },
             )
             // Under the dock when it is a pill across the top (only the Home screen has the dock).
@@ -155,6 +171,7 @@ private fun HomeScreen(
     layout: NavLayout, onToggleDock: () -> Unit,
     onOpen: (String) -> Unit, onNew: () -> Unit, onImportUrl: () -> Unit, onEdit: (String) -> Unit,
     onCook: (String, Double, UnitSystem) -> Unit, onCategories: () -> Unit,
+    onAsk: () -> Unit, onScanReceipt: () -> Unit, onAiSettings: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Recipes) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -214,8 +231,9 @@ private fun HomeScreen(
                             }
                         } else RecipesPane(null, onOpen = onOpen, onNew = onNew, onImportUrl = onImportUrl, onEditCategories = onCategories,
                             addSheet = addSheet, onAddSheet = { addSheet = it }, showFab = cornerFab == null)
+                        Tab.Pantry -> PantryScreen(onScanReceipt = onScanReceipt, onAsk = onAsk)
                         Tab.Grocery -> GroceryScreen()
-                        Tab.Settings -> SettingsScreen(onCategories = onCategories)
+                        Tab.Settings -> SettingsScreen(onCategories = onCategories, onAiSettings = onAiSettings)
                     }
                 }
             }

@@ -1,10 +1,13 @@
 package com.trydent.pantry.data
 
+import com.trydent.pantry.core.food.PantryMatch
 import com.trydent.pantry.model.Category
 import com.trydent.pantry.model.CategoryKind
 import com.trydent.pantry.model.CategoryList
 import com.trydent.pantry.model.GroceryItem
 import com.trydent.pantry.model.GroceryList
+import com.trydent.pantry.model.PantryItem
+import com.trydent.pantry.model.PantryList
 import com.trydent.pantry.model.Recipe
 import com.trydent.pantry.sync.Merge
 import com.trydent.pantry.sync.Winner
@@ -36,7 +39,7 @@ private data class LocalState(val checked: Map<String, List<Int>> = emptyMap())
 
 /**
  * The file-backed local source of truth (`<root>` = `filesDir/store/`):
- * `recipe-<id>.json`, `photos/photo-<id>-<hash8>.jpg`, `categories.json`, `grocery.json`,
+ * `recipe-<id>.json`, `photos/photo-<id>-<hash8>.jpg`, `categories.json`, `grocery.json`, `pantry.json`,
  * `sync-state.json` (see [SyncMeta]) and `local-state.json` (device-only UI state, never synced).
  *
  * Everything loads once on a background thread; until then the flows are empty and writes wait.
@@ -59,19 +62,23 @@ class LocalStore(
     @Volatile private var recipeMap: Map<String, Recipe> = emptyMap()
     private var categoryMap: Map<String, Category> = emptyMap()
     private var groceryMap: Map<String, GroceryItem> = emptyMap()
+    private var pantryMap: Map<String, PantryItem> = emptyMap()
     private var meta = SyncMeta()
     private var catRev = 0
     private var groceryRev = 0
+    private var pantryRev = 0
 
     private val _recipes = MutableStateFlow<List<Recipe>>(emptyList())
     private val _categories = MutableStateFlow<List<Category>>(emptyList())
     private val _grocery = MutableStateFlow<List<GroceryItem>>(emptyList())
+    private val _pantry = MutableStateFlow<List<PantryItem>>(emptyList())
     private val _syncState = MutableStateFlow<SyncState>(SyncState.SignedOut)
     private val _isLoaded = MutableStateFlow(false)
 
     override val recipes: StateFlow<List<Recipe>> = _recipes.asStateFlow()
     override val categories: StateFlow<List<Category>> = _categories.asStateFlow()
     override val grocery: StateFlow<List<GroceryItem>> = _grocery.asStateFlow()
+    override val pantry: StateFlow<List<PantryItem>> = _pantry.asStateFlow()
     override val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
     /** True once the files have been read. */
     val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
@@ -115,6 +122,11 @@ class LocalStore(
             runCatching { PantryJson.decodeFromString(GroceryList.serializer(), grFile.readText()).items }
                 .getOrDefault(emptyList()).associateBy { it.id }
         } else emptyMap()
+        val paFile = File(root, "pantry.json")
+        pantryMap = if (paFile.exists()) {
+            runCatching { PantryJson.decodeFromString(PantryList.serializer(), paFile.readText()).items }
+                .getOrDefault(emptyList()).associateBy { it.id }
+        } else emptyMap()
         meta = File(root, "sync-state.json").takeIf { it.exists() }?.let {
             runCatching { PantryJson.decodeFromString(SyncMeta.serializer(), it.readText()) }.getOrNull()
         } ?: SyncMeta()
@@ -144,7 +156,10 @@ class LocalStore(
     private fun publishGrocery() {
         _grocery.value = groceryMap.values.filter { !it.deleted }.sortedWith(compareBy({ it.order }, { it.text.lowercase() }))
     }
-    private fun publishAll() { publishRecipes(); publishCategories(); publishGrocery() }
+    private fun publishPantry() {
+        _pantry.value = pantryMap.values.filter { !it.deleted }.sortedBy { it.name.lowercase() }
+    }
+    private fun publishAll() { publishRecipes(); publishCategories(); publishGrocery(); publishPantry() }
 
     private fun writeAtomic(file: File, bytes: ByteArray) {
         val tmp = File(file.parentFile, file.name + ".tmp")
@@ -159,6 +174,8 @@ class LocalStore(
         writeAtomic(File(root, "categories.json"), PantryJson.encodeToString(CategoryList.serializer(), CategoryList(items.toList())).toByteArray())
     private fun writeGrocery(items: Collection<GroceryItem>) =
         writeAtomic(File(root, "grocery.json"), PantryJson.encodeToString(GroceryList.serializer(), GroceryList(items.toList())).toByteArray())
+    private fun writePantry(items: Collection<PantryItem>) =
+        writeAtomic(File(root, "pantry.json"), PantryJson.encodeToString(PantryList.serializer(), PantryList(items.toList())).toByteArray())
     private fun writeMeta() =
         writeAtomic(File(root, "sync-state.json"), PantryJson.encodeToString(SyncMeta.serializer(), meta).toByteArray())
 
@@ -193,6 +210,14 @@ class LocalStore(
         groceryRev++
         meta = meta.copy(dirtyGrocery = dirty); writeMeta()
         publishGrocery()
+    }
+
+    private fun putPantry(map: Map<String, PantryItem>, dirty: Boolean) {
+        pantryMap = map
+        writePantry(map.values)
+        pantryRev++
+        meta = meta.copy(dirtyPantry = dirty); writeMeta()
+        publishPantry()
     }
 
     // ---------------------------------------------------------------- PantryRepository
@@ -290,6 +315,32 @@ class LocalStore(
         changed()
     }
 
+    override suspend fun savePantryItems(items: List<PantryItem>) {
+        if (items.isEmpty()) return
+        edit {
+            val m = pantryMap.toMutableMap()
+            items.forEach {
+                m[it.id] = it.copy(
+                    key = it.key.ifBlank { PantryMatch.key(it.name) },
+                    createdAt = if (it.createdAt == 0L) clock() else it.createdAt,
+                    updatedAt = stamp(m[it.id]?.updatedAt), deleted = false,
+                )
+            }
+            putPantry(m, dirty = true)
+        }
+        changed()
+    }
+
+    override suspend fun deletePantryItems(ids: List<String>) {
+        if (ids.isEmpty()) return
+        edit {
+            val m = pantryMap.toMutableMap()
+            ids.forEach { id -> m[id]?.let { m[id] = it.copy(deleted = true, updatedAt = stamp(it.updatedAt)) } }
+            putPantry(m, dirty = true)
+        }
+        changed()
+    }
+
     override fun requestSync() { syncRequester?.invoke() }
 
     // ---------------------------------------------------------------- extras for the UI
@@ -354,6 +405,7 @@ class LocalStore(
     suspend fun exportBackup(out: OutputStream) {
         loaded.await()
         val (rs, cs, gs) = mutex.withLock { Triple(recipeMap.values.filter { !it.deleted }, categoryMap.values.toList(), groceryMap.values.toList()) }
+        val ps = mutex.withLock { pantryMap.values.toList() }
         withContext(io) {
             val zip = ZipOutputStream(out)
             fun put(name: String, bytes: ByteArray) { zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry() }
@@ -361,6 +413,7 @@ class LocalStore(
             rs.mapNotNull { it.photo }.distinct().forEach { p -> photoFile(p)?.let { put(p, it.readBytes()) } }
             put("categories.json", PantryJson.encodeToString(CategoryList.serializer(), CategoryList(cs)).toByteArray())
             put("grocery.json", PantryJson.encodeToString(GroceryList.serializer(), GroceryList(gs)).toByteArray())
+            put("pantry.json", PantryJson.encodeToString(PantryList.serializer(), PantryList(ps)).toByteArray())
             zip.finish(); zip.flush()
         }
     }
@@ -369,7 +422,7 @@ class LocalStore(
     suspend fun restoreBackup(input: InputStream): Int {
         loaded.await()
         val rs = ArrayList<Recipe>(); val photos = HashMap<String, ByteArray>()
-        var cs: List<Category>? = null; var gs: List<GroceryItem>? = null
+        var cs: List<Category>? = null; var gs: List<GroceryItem>? = null; var ps: List<PantryItem>? = null
         withContext(io) {
             ZipInputStream(input).use { zin ->
                 while (true) {
@@ -383,6 +436,7 @@ class LocalStore(
                                 rs += PantryJson.decodeFromString(Recipe.serializer(), bytes.decodeToString())
                             name.startsWith("photo-") && name.endsWith(".jpg") -> photos[name] = bytes
                             name == "categories.json" -> cs = PantryJson.decodeFromString(CategoryList.serializer(), bytes.decodeToString()).items
+                            name == "pantry.json" -> ps = PantryJson.decodeFromString(PantryList.serializer(), bytes.decodeToString()).items
                             name == "grocery.json" -> gs = PantryJson.decodeFromString(GroceryList.serializer(), bytes.decodeToString()).items
                         }
                     }
@@ -405,6 +459,10 @@ class LocalStore(
                 val merged = Merge.grocery(groceryMap.values.toList(), g)
                 if (!Merge.sameSet(merged, groceryMap.values.toList())) putGrocery(merged.associateBy { it.id }, dirty = true)
             }
+            ps?.let { x ->
+                val merged = Merge.pantry(pantryMap.values.toList(), x)
+                if (!Merge.sameSet(merged, pantryMap.values.toList())) putPantry(merged.associateBy { it.id }, dirty = true)
+            }
             cleanupPhotosLocked()
         }
         changed()
@@ -424,7 +482,7 @@ class LocalStore(
         meta = meta.copy(
             files = emptyMap(), account = account,
             dirtyRecipes = recipeMap.values.filter { !it.deleted }.map { it.id }.toSet(),
-            dirtyCategories = true, dirtyGrocery = groceryMap.isNotEmpty(),
+            dirtyCategories = true, dirtyGrocery = groceryMap.isNotEmpty(), dirtyPantry = pantryMap.isNotEmpty(),
         )
         writeMeta()
     }
@@ -458,6 +516,11 @@ class LocalStore(
         putGrocery(merged.associateBy { it.id }, dirty = !Merge.sameSet(merged, remote))
     }
 
+    internal suspend fun mergeRemotePantry(remote: List<PantryItem>) = edit {
+        val merged = Merge.pantry(pantryMap.values.toList(), remote, clock())
+        putPantry(merged.associateBy { it.id }, dirty = !Merge.sameSet(merged, remote))
+    }
+
     /** After listing Drive: anything we hold that Drive lacks must be pushed; entries for vanished files are dropped. */
     internal suspend fun reconcileWithListing(names: Set<String>) = edit {
         val missing = recipeMap.values.filter { !it.deleted && "recipe-${it.id}.json" !in names }.map { it.id }
@@ -466,6 +529,7 @@ class LocalStore(
             dirtyRecipes = meta.dirtyRecipes + missing,
             dirtyCategories = meta.dirtyCategories || "categories.json" !in names,
             dirtyGrocery = meta.dirtyGrocery || ("grocery.json" !in names && groceryMap.isNotEmpty()),
+            dirtyPantry = meta.dirtyPantry || ("pantry.json" !in names && pantryMap.isNotEmpty()),
         )
         writeMeta()
     }
@@ -475,6 +539,7 @@ class LocalStore(
             recipes = meta.dirtyRecipes.mapNotNull { recipeMap[it] },
             categories = if (meta.dirtyCategories) categoryMap.values.toList() else null, categoriesRev = catRev,
             grocery = if (meta.dirtyGrocery) groceryMap.values.toList() else null, groceryRev = groceryRev,
+            pantry = if (meta.dirtyPantry) pantryMap.values.toList() else null, pantryRev = pantryRev,
         )
     }
 
@@ -491,6 +556,11 @@ class LocalStore(
 
     internal suspend fun markGroceryPushed(rev: Int, entry: RemoteEntry) = edit {
         meta = meta.copy(files = meta.files + ("grocery.json" to entry), dirtyGrocery = if (rev == groceryRev) false else meta.dirtyGrocery)
+        writeMeta()
+    }
+
+    internal suspend fun markPantryPushed(rev: Int, entry: RemoteEntry) = edit {
+        meta = meta.copy(files = meta.files + ("pantry.json" to entry), dirtyPantry = if (rev == pantryRev) false else meta.dirtyPantry)
         writeMeta()
     }
 

@@ -1,9 +1,11 @@
 package com.trydent.pantry.ui.nav
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.outlined.Kitchen
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ShoppingCart
@@ -12,6 +14,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 /** The app's tabs, in dock order. */
 enum class Tab(val label: String, val selectedIcon: ImageVector, val icon: ImageVector) {
     Recipes("Recipes", Icons.Filled.MenuBook, Icons.Outlined.MenuBook),
+    Pantry("Pantry", Icons.Filled.Kitchen, Icons.Outlined.Kitchen),
     Grocery("Grocery", Icons.Filled.ShoppingCart, Icons.Outlined.ShoppingCart),
     Settings("Settings", Icons.Filled.Settings, Icons.Outlined.Settings),
 }

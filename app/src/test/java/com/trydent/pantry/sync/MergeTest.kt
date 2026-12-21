@@ -2,6 +2,7 @@ package com.trydent.pantry.sync
 
 import com.trydent.pantry.model.Category
 import com.trydent.pantry.model.GroceryItem
+import com.trydent.pantry.model.PantryItem
 import com.trydent.pantry.model.Recipe
 import org.junit.Assert.*
 import org.junit.Test
@@ -38,5 +39,19 @@ class MergeTest {
         val m = Merge.grocery(listOf(old, live), listOf(fresh), now).map { it.id }
         assertEquals(listOf("z", "y"), m)
         assertEquals(3, Merge.grocery(listOf(old, live), listOf(fresh)).size)
+    }
+
+    @Test fun pantryMergesItemByItemAndPurgesTombstones() {
+        val now = 200L * 24 * 3600 * 1000
+        val l = listOf(PantryItem("a", "A", updatedAt = 5), PantryItem("b", "B", updatedAt = 1))
+        val rm = listOf(PantryItem("b", "B2", updatedAt = 2), PantryItem("a", "A-old", updatedAt = 1), PantryItem("c", "C", updatedAt = 1))
+        val m = Merge.pantry(l, rm).associateBy { it.id }
+        assertEquals("A", m["a"]!!.name); assertEquals("B2", m["b"]!!.name); assertEquals("C", m["c"]!!.name)
+        val old = PantryItem("x", "t", deleted = true, updatedAt = now - Merge.TOMBSTONE_TTL_MS - 1)
+        val fresh = PantryItem("y", "t", deleted = true, updatedAt = now - 1000)
+        assertEquals(listOf("y"), Merge.pantry(listOf(old), listOf(fresh), now).map { it.id })
+        // a newer tombstone beats the live copy
+        val dead = Merge.pantry(listOf(PantryItem("a", "A", updatedAt = 1)), listOf(PantryItem("a", "A", updatedAt = 2, deleted = true)))
+        assertTrue(dead.single().deleted)
     }
 }

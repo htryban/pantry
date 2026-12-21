@@ -39,7 +39,7 @@ private fun Context.activity(): Activity? = when (this) { is Activity -> this; i
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(onCategories: () -> Unit, onAiSettings: () -> Unit = {}, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = PantryApp.repo
@@ -141,6 +141,11 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.clickable(onClick = onCategories))
         ListItem(headlineContent = { Text("Import from Paprika") }, supportingContent = { Text("Choose a .paprikarecipes export file") },
             leadingContent = { Icon(Icons.Default.Restaurant, null) }, modifier = Modifier.clickable { paprika.start() })
+
+        Section("Pantry")
+        ListItem(headlineContent = { Text("AI assistant (optional)") },
+            supportingContent = { Text("Recipe ideas and smarter receipt scanning with your own API key") },
+            leadingContent = { Icon(Icons.Default.AutoAwesome, null) }, modifier = Modifier.clickable(onClick = onAiSettings))
 
         Section("Backup")
         ListItem(headlineContent = { Text("Export now") }, supportingContent = { Text("Save all recipes to a zip file") },

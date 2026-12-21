@@ -2,6 +2,7 @@ package com.trydent.pantry.data
 
 import com.trydent.pantry.model.Category
 import com.trydent.pantry.model.GroceryItem
+import com.trydent.pantry.model.PantryItem
 import com.trydent.pantry.model.Recipe
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -14,6 +15,7 @@ interface PantryRepository {
     val recipes: StateFlow<List<Recipe>>
     val categories: StateFlow<List<Category>>
     val grocery: StateFlow<List<GroceryItem>>
+    val pantry: StateFlow<List<PantryItem>>
     val syncState: StateFlow<SyncState>
 
     fun recipe(id: String): Recipe?
@@ -31,6 +33,11 @@ interface PantryRepository {
 
     suspend fun saveGroceryItems(items: List<GroceryItem>)
     suspend fun deleteGroceryItems(ids: List<String>)
+
+    /** Upserts pantry items (stamps updatedAt, fills a blank [PantryItem.key] via core.food.PantryMatch.key). */
+    suspend fun savePantryItems(items: List<PantryItem>)
+    /** Tombstones the items so the deletion syncs. */
+    suspend fun deletePantryItems(ids: List<String>)
 
     /** Kick a sync now (pull + push). No-op when signed out. */
     fun requestSync()

@@ -6,6 +6,7 @@ import com.trydent.pantry.data.RemoteEntry
 import com.trydent.pantry.data.SyncState
 import com.trydent.pantry.model.CategoryList
 import com.trydent.pantry.model.GroceryList
+import com.trydent.pantry.model.PantryList
 import com.trydent.pantry.model.Recipe
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -72,6 +73,10 @@ class SyncEngine(
                     val l = decode { PantryJson.decodeFromString(GroceryList.serializer(), remote.download(f.id).decodeToString()) } ?: continue
                     store.mergeRemoteGrocery(l.items)
                 }
+                f.name == "pantry.json" -> {
+                    val l = decode { PantryJson.decodeFromString(PantryList.serializer(), remote.download(f.id).decodeToString()) } ?: continue
+                    store.mergeRemotePantry(l.items)
+                }
                 else -> continue
             }
             store.recordEntry(f.name, f.entry())
@@ -117,6 +122,11 @@ class SyncEngine(
         dirty.grocery?.let {
             val bytes = PantryJson.encodeToString(GroceryList.serializer(), GroceryList(it)).toByteArray()
             store.markGroceryPushed(dirty.groceryRev, upsert(remote, store.metaSnapshot().files["grocery.json"], "grocery.json", bytes))
+        }
+
+        dirty.pantry?.let {
+            val bytes = PantryJson.encodeToString(PantryList.serializer(), PantryList(it)).toByteArray()
+            store.markPantryPushed(dirty.pantryRev, upsert(remote, store.metaSnapshot().files["pantry.json"], "pantry.json", bytes))
         }
 
         // ---- housekeeping: superseded photos on Drive, expired tombstones

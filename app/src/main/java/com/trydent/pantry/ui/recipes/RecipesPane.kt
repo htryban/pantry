@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.trydent.pantry.PantryApp
+import com.trydent.pantry.core.food.PantryMatch
+import com.trydent.pantry.core.food.RecipeMatch
 import com.trydent.pantry.model.Category
 import com.trydent.pantry.model.CategoryKind
 import com.trydent.pantry.model.Recipe
@@ -68,6 +70,7 @@ fun RecipesPane(
     val repo = PantryApp.repo
     val recipes by repo.recipes.collectAsState()
     val categories by repo.categories.collectAsState()
+    val pantry by repo.pantry.collectAsState()
     val loaded by com.trydent.pantry.ui.common.fileRepo.isLoaded.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf(setOf<String>()) }
@@ -75,7 +78,22 @@ fun RecipesPane(
     var sort by rememberSaveable { mutableStateOf(SortOrder.RECENT) }
     var sortMenu by remember { mutableStateOf(false) }
     val paprika = rememberPaprikaImport()
-    val shown = remember(recipes, query, selected, categories, favs, sort) { filterRecipes(recipes, query, selected, categories, favs, sort) }
+    // 0 = off, 1 = "Can make" (nothing missing), 2 = "Almost" (1-2 missing). Only offered when the pantry has items.
+    var pantryFilter by rememberSaveable { mutableStateOf(0) }
+    val matches: Map<String, RecipeMatch> = remember(recipes, pantry) {
+        if (pantry.none { it.status != com.trydent.pantry.model.PantryStatus.OUT || it.staple }) emptyMap()
+        else PantryMatch.index(pantry).let { idx -> recipes.associate { it.id to PantryMatch.summary(it, idx) } }
+    }
+    val shown = remember(recipes, query, selected, categories, favs, sort, pantryFilter, matches) {
+        filterRecipes(recipes, query, selected, categories, favs, sort).filter { r ->
+            val m = matches[r.id]
+            when {
+                pantryFilter == 0 || m == null -> true
+                pantryFilter == 1 -> m.missing == 0 && m.total > 0
+                else -> m.missing in 1..2
+            }
+        }
+    }
 
     Scaffold(
         modifier,
@@ -109,6 +127,13 @@ fun RecipesPane(
                     FilterChip(favs, { favs = !favs }, label = { Text("Favorites") },
                         leadingIcon = { Icon(if (favs) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, Modifier.size(18.dp)) })
                 }
+                if (matches.isNotEmpty()) {
+                    item {
+                        FilterChip(pantryFilter == 1, { pantryFilter = if (pantryFilter == 1) 0 else 1 }, label = { Text("Can make") },
+                            leadingIcon = { Icon(Icons.Default.Kitchen, null, Modifier.size(18.dp)) })
+                    }
+                    item { FilterChip(pantryFilter == 2, { pantryFilter = if (pantryFilter == 2) 0 else 2 }, label = { Text("Almost") }) }
+                }
                 for (kind in listOf(CategoryKind.MEAL, CategoryKind.CUISINE, CategoryKind.OTHER)) {
                     items(categories.filter { it.kind == kind }.sortedBy { it.order }, key = { it.id }) { c ->
                         FilterChip(c.id in selected, { selected = if (c.id in selected) selected - c.id else selected + c.id }, label = { Text(c.name) })
@@ -131,7 +156,7 @@ fun RecipesPane(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = pad.calculateBottomPadding() + 88.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(shown, key = { it.id }) { r -> RecipeCard(r, r.id == selectedId) { onOpen(r.id) } }
+                    items(shown, key = { it.id }) { r -> RecipeCard(r, r.id == selectedId, matches[r.id]?.takeIf { it.total > 0 }?.missing) { onOpen(r.id) } }
                 }
             }
         }
@@ -173,7 +198,7 @@ private fun EmptyState(onUrl: () -> Unit, onPaprika: () -> Unit, onManual: () ->
 }
 
 @Composable
-fun RecipeCard(r: Recipe, selected: Boolean, onClick: () -> Unit) {
+fun RecipeCard(r: Recipe, selected: Boolean, missing: Int? = null, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(24.dp),
@@ -181,6 +206,14 @@ fun RecipeCard(r: Recipe, selected: Boolean, onClick: () -> Unit) {
     ) {
         Box {
             RecipeImage(r, Modifier.fillMaxWidth().aspectRatio(1.15f), null)
+            if (missing != null) Text(
+                if (missing == 0) "Can make" else "$missing missing",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (missing == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                    .background(if (missing == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = .88f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            )
             if (r.favorite) Icon(Icons.Default.Favorite, "Favorite", tint = Color.White,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).background(Color.Black.copy(alpha = .35f), CircleShape).padding(5.dp))
         }
