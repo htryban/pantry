@@ -199,7 +199,7 @@ fun RecipeDetailScreen(
 private fun MetaRow(r: Recipe, onSource: () -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf("Prep" to r.prepTime, "Cook" to r.cookTime, "Total" to r.totalTime).filter { it.second.isNotBlank() }.forEach { (k, v) ->
-            AssistChip(onClick = {}, label = { Text("$k $v") }, leadingIcon = { Icon(Icons.Default.Schedule, null, Modifier.size(18.dp)) })
+            AssistChip(onClick = {}, label = { Text("$k ${com.trydent.pantry.core.food.TimeText.tidy(v)}") }, leadingIcon = { Icon(Icons.Default.Schedule, null, Modifier.size(18.dp)) })
         }
         if (r.sourceUrl.isNotBlank() || r.sourceName.isNotBlank()) {
             val label = r.sourceName.ifBlank { runCatching { Uri.parse(r.sourceUrl).host?.removePrefix("www.") }.getOrNull() ?: r.sourceUrl }
