@@ -43,3 +43,9 @@
 
 # WorkManager's Room database is created reflectively (Room.databaseBuilder -> no-arg constructor of *_Impl).
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# ML Kit bundled text recognition: its native code reads Java fields/classes by name (JNI), so
+# R8 renaming them breaks OCR at runtime ("getClass() on a null object reference").
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_text** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_common.** { *; }
