@@ -4,7 +4,7 @@ package com.trydent.pantry.core.ai
 object Ai {
     const val OPENAI_BASE = "https://api.openai.com/v1"
     const val FALLBACK_OPENAI = "gpt-5-mini"
-    const val FALLBACK_GEMINI = "gemini-2.5-flash"
+    const val FALLBACK_GEMINI = "gemini-3.5-flash-lite"
 
     fun fallbackModel(p: AiProvider): String = when (p) {
         AiProvider.CLAUDE -> ClaudeClient.DEFAULT_MODEL
@@ -32,7 +32,7 @@ object Ai {
     suspend fun listModels(config: AiConfig): Result<List<AiModel>> {
         val probe = config.copy(model = config.model.ifBlank { "probe" })
         val client = clientFor(probe) ?: return Result.failure(AiException(AiResult.NotConfigured))
-        return try { Result.success(client.listModels()) } catch (e: AiException) { Result.failure(e) }
+        return try { Result.success(ModelRanking.rank(config.provider!!, client.listModels())) } catch (e: AiException) { Result.failure(e) }
     }
 
     /** A tiny request to check the key/model/URL work end to end. */

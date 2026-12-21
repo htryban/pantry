@@ -20,7 +20,14 @@ data class ReceiptItem(
     val confidence: Float = 0.5f,
     /** Original receipt text, for display when the user doubts the cleaned name. */
     val raw: String = "",
+    /** Tax/eligibility flags printed on the line ("FR", "X"), upper case; empty when none. */
+    val flags: String = "",
+    /** Store-flag food signal on UPC-style (Walmart) receipts: true = food, false = non-food, null = no signal. */
+    val food: Boolean? = null,
 ) {
+    /** Whether the review screen should tick this row by default. */
+    val defaultSelected: Boolean get() = food ?: (confidence >= CONFIDENT)
+
     companion object {
         const val CONFIDENT = 0.7f
     }

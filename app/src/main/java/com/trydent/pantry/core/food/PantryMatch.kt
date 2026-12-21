@@ -31,7 +31,7 @@ object PantryMatch {
         "sodium", "reduced", "fat", "free", "nonfat", "homemade", "store", "bought", "your", "favorite", "favourite", "about",
     )
     /** Words that may be extra on the recipe line without changing what the thing is. */
-    private val HARMLESS = setOf("ground", "dried", "dry", "light", "dark", "golden", "flaked")
+    private val HARMLESS = setOf("ground", "dried", "dry", "light", "dark", "golden", "flaked", "short")
     /** Words that change identity: a pantry "peanut butter" must not satisfy a recipe's "butter". */
     private val IDENTITY = setOf(
         "peanut", "almond", "cashew", "coconut", "cocoa", "apple", "cream", "sour", "sweet", "bell", "ice", "baking", "soy",
@@ -86,6 +86,8 @@ object PantryMatch {
         val parsed = IngredientParser.parse(base)
         if (!parsed.isHeader && parsed.name.isNotBlank()) base = parsed.name
         base = base.lowercase().replace(Regex("\\([^)]*\\)"), " ").replace("&", " and ")
+        // "garlic / 4 tsp": a second amount for the same thing
+        base = base.replace(Regex("\\s*/\\s*\\d.*$"), "")
         // "butter or margarine", "salt, to taste": first alternative / first clause only
         base = base.substringBefore(" or ").substringBefore(",")
         val words = Regex("[\\p{L}']+").findAll(base).map { it.value.replace("'", "") }.filter { it.isNotEmpty() }

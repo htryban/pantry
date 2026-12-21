@@ -40,6 +40,12 @@ class PantryMatchTest {
         assertEquals(MatchStatus.HAVE, st("1 tomato", item("cherry tomatoes")))
     }
 
+    @Test fun secondAmountAndShortPasta() {
+        assertEquals(MatchStatus.HAVE, st("4 cloves garlic / 4 tsp minced", item("Garlic")))
+        assertEquals(MatchStatus.HAVE, st("8 oz short pasta", item("Pasta")))
+        assertEquals(MatchStatus.MISSING, st("2 lb short ribs", item("Pasta")))
+    }
+
     @Test fun negatives() {
         assertEquals(MatchStatus.MISSING, st("2 tbsp tomato paste", item("tomato")))
         assertEquals(MatchStatus.MISSING, st("1 tsp garlic powder", item("garlic")))

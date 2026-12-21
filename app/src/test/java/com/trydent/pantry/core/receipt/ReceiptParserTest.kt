@@ -217,4 +217,80 @@ class ReceiptParserTest {
         assertEquals("16 oz", items.first { "penne" in it.name }.size)
         assertEquals(3, items.size)
     }
+
+    private val walmartUpc = """
+        WALMART
+        Save money. Live better.
+        (555) 010-0000
+        100 TEST RD
+        SUNC HAR CHD 012345000110 F 4.48 R
+        TST FRO BOWL 012345000220 F 5.87 R
+        TST CHICKEN 012345000330 F 5.87 R
+        TST FRO BOWL 012345000220 F 5.87 R
+        WMNS SOCKS 012345000440 12.88 X
+        TORTILLA 012345000550 F 5.47 R
+        HOOK BOARD 012345000660 17.82 X
+        QX ZT UPEP 012345000770 F 4.93 R
+        QX ZT UPEP 012345000770 F 4.93 R
+        QX ZT UPEP 012345000770 F 4.93 R
+        GV BR40 UNIV 012345000880 17.97 X
+        GV ANML CRKR 012345000990 F 3.48 R
+        SMFD WHT CHD 012345001100 F 3.97 R
+        PICTURE FRME 012345001210 19.97 X
+        GV PEPPER 012345001320 F 7.78 R
+        ORANGE SODA 012345001430 F 8.97 R
+        ORANGE SODA 012345001430 F 8.97 R
+        SUBTOTAL 300.00
+        TAX1 6.5000 % 5.00
+        TAX2 1.0000 % 1.00
+        TOTAL 306.00
+        DEBIT TEND 306.00
+        EFT DEBIT
+        CHANGE DUE 0.00
+        # ITEMS SOLD 13
+        TC# 0000 1111 2222 3333
+        ST# 0000 OP# 000000 TE# 00 TR# 00000
+        REF # 000000000000
+        AID A0000000000000
+        TERMINAL # SC000000
+        APPR CODE 000000
+        01/02/26 10:11:12
+    """.trimIndent().lines()
+
+    @Test fun walmartUpcFlags() {
+        val items = ReceiptParser.parse(walmartUpc)
+        val n = items.map { it.name }
+        assertFalse(n.toString(), n.any { Regex("\\b[a-z]\\b").containsMatchIn(it) || "total" in it || "tend" in it || "debit" in it || "tax" in it || "sold" in it })
+        assertTrue(n.toString(), n.any { it.startsWith("smartfood") })
+        assertTrue(n.toString(), "sunchips harvest cheddar" in n)
+        assertTrue(n.toString(), "pepper" in n && "animal crackers" in n && "tortilla" in n)
+        assertEquals(PantryLocation.PANTRY, items.first { it.name.startsWith("sunchips") }.location)
+        assertEquals(PantryLocation.FREEZER, items.first { it.name == "tst frozen bowl" }.location)
+        assertEquals(2.0, items.first { it.name == "tst frozen bowl" }.quantity!!, 0.0)
+        assertEquals(3.0, items.first { it.name.startsWith("qx zt") }.quantity!!, 0.0)
+        assertEquals(2.0, items.first { it.name == "orange soda" }.quantity!!, 0.0)
+        assertEquals("FR", items.first { it.name == "tortilla" }.flags)
+        for (f in items.filter { "F" in it.flags || "R" in it.flags }) assertTrue(f.name, f.defaultSelected)
+        val nonFood = items.filter { it.flags == "X" }
+        assertTrue(nonFood.isNotEmpty())
+        for (x in nonFood) assertFalse(x.name, x.defaultSelected)
+        assertTrue(n.toString(), "womens socks" in n)
+    }
+
+    /** Spacing slips seen in real OCR: flag glued to the barcode, barcode split in two, price on another row. */
+    @Test fun walmartUpcSpacing() {
+        val items = ReceiptParser.parse(listOf(
+            "GV PEPPER 012345001320 F 17.78 R",
+            "GREAT VALUE  012345085570F  2.97 R",
+            "BLU CRTN 9M  012345275 170  12.62 X",
+            "BLU CRTN 9M  01234527517o  12.62 X",
+            "2.24 X",
+            "TORTILLA 012345000550 F",
+            "SUBTOTAL 191.89",
+        )).associateBy { it.name }
+        assertEquals(items.keys.toString(), setOf("pepper", "great value", "blu crtn 9m", "tortilla"), items.keys)
+        assertTrue(items.getValue("great value").defaultSelected)
+        assertTrue(items.getValue("tortilla").defaultSelected)
+        assertFalse(items.getValue("blu crtn 9m").defaultSelected)
+    }
 }

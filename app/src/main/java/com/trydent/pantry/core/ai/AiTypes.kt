@@ -45,6 +45,10 @@ sealed interface AiResult {
     /** HTTP 401/403: bad or missing key / no access to the model. */
     data class Auth(override val message: String) : Failure
     data class RateLimited(override val message: String) : Failure
+    /** HTTP 404 / NOT_FOUND / model_not_found: the chosen model is retired or not offered to this key. */
+    data class ModelUnavailable(override val message: String) : Failure
+    /** The provider answered, but is overloaded or broken right now (5xx). */
+    data class Busy(override val message: String) : Failure
     /** No connection, timeout, DNS, TLS, or a 5xx from the server. */
     data class Network(override val message: String) : Failure
     /** Unparseable / empty / truncated reply, or an unexpected 4xx. */
@@ -57,7 +61,7 @@ sealed interface AiResult {
 class AiException(val failure: AiResult.Failure) : Exception(failure.message)
 
 /** One model offered by a provider's list endpoint. */
-data class AiModel(val id: String, val label: String = id)
+data class AiModel(val id: String, val label: String = id, val recommended: Boolean = false)
 
 interface AiClient {
     suspend fun complete(req: AiRequest): AiResult

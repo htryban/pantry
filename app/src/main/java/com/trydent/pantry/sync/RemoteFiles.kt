@@ -5,7 +5,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -76,8 +75,9 @@ class DriveClient(
     override suspend fun create(name: String, mime: String, bytes: ByteArray): RemoteFile {
         val meta = """{"name":${kotlinx.serialization.json.JsonPrimitive(name)},"parents":["appDataFolder"]}"""
         val body = MultipartBody.Builder().setType("multipart/related".toMediaType())
-            .addPart(Headers.headersOf("Content-Type", "application/json; charset=UTF-8"), meta.toRequestBody(null))
-            .addPart(Headers.headersOf("Content-Type", mime), bytes.toRequestBody(mime.toMediaType()))
+            // OkHttp rejects a Content-Type part header; each part's type comes from its body's media type.
+            .addPart(meta.toRequestBody("application/json; charset=UTF-8".toMediaType()))
+            .addPart(bytes.toRequestBody(mime.toMediaType()))
             .build()
         val url = "$UPLOAD/files?uploadType=multipart&fields=" + enc(FIELDS)
         return json.decodeFromString(RemoteFile.serializer(), String(send { post(url, body) }))

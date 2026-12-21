@@ -103,7 +103,7 @@ fun ReceiptScanScreen(onBack: () -> Unit, onAiSettings: () -> Unit) {
                 }
             }
             if (items.isEmpty()) { stage = Stage.Failed("Couldn't read any items. Try a flatter, well-lit photo."); return@launch }
-            rows.clear(); rows.addAll(items.map { Row(it, it.confidence >= ReceiptItem.CONFIDENT) })
+            rows.clear(); rows.addAll(items.map { Row(it, it.defaultSelected) })
             stage = Stage.Review(notice)
         }
     }

@@ -6,6 +6,8 @@ import com.trydent.pantry.model.PantryLocation
 internal object ReceiptLexicon {
     /** Receipt abbreviation -> expansion (empty string = drop the token). Keys are lower case. */
     val abbreviations: Map<String, String> = mapOf(
+        "fro" to "frozen", "frz" to "frozen", "frzn" to "frozen", "anml" to "animal", "shri" to "shrimp", "lq" to "liquid", "wmns" to "womens",
+        "sunc" to "sunchips", "smfd" to "smartfood", "pc" to "", "har" to "harvest",
         "crshd" to "crushed", "crsh" to "crushed", "cr" to "", "tom" to "tomatoes", "toms" to "tomatoes", "tmto" to "tomato",
         "tmtos" to "tomatoes", "diced" to "diced", "dcd" to "diced", "whl" to "whole", "wh" to "whole",
         "org" to "", "orgnc" to "", "organic" to "", "natl" to "", "nat" to "",
@@ -40,7 +42,7 @@ internal object ReceiptLexicon {
     /** Leading store-brand tokens that carry no information. */
     val brandPrefixes: Set<String> = setOf(
         "gv", "kirkland", "ks", "365", "sig", "signature", "sel", "simply", "ht", "kro", "krgr", "kroger", "gg", "mm", "ss", "wf", "tj", "pc", "gw",
-        "ps", "mp", "mkt", "mrkt", "great", "member", "equate", "bkr", "bakers", "wm", "wmt", "up", "up&up", "good&gather",
+        "ps", "mp", "mkt", "mrkt", "great", "value", "member", "equate", "bkr", "bakers", "wm", "wmt", "up", "up&up", "good&gather",
     )
 
     /** Words that mean the line is not food (matched against tokens of the line). */
@@ -50,7 +52,7 @@ internal object ReceiptLexicon {
         "deodorant", "razor", "razors", "diaper", "diapers", "wipes", "vitamin", "vitamins", "candle", "litter", "napkin", "napkins", "plates", "utensils", "cutlery",
         "lotion", "floss", "mouthwash", "tampons", "pads", "gift", "giftcard", "lottery", "lotto", "fee", "tobacco", "cigarettes", "lighter", "magazine", "newspaper", "stamp", "stamps",
         "charcoal", "propane", "flowers", "bouquet", "balloon", "card", "dog", "cat", "pet", "puppy", "kitten", "dishwasher", "dish", "laundry", "febreze", "lysol", "clorox", "tide", "bounty", "charmin",
-        "scott", "kleenex", "cotton", "bandage", "bandaids", "tylenol", "ibuprofen", "advil", "medicine", "sunscreen", "pens", "pen", "tape", "glue", "light", "fertilizer", "mulch", "seed",
+        "scott", "kleenex", "cotton", "bandage", "bandaids", "tylenol", "ibuprofen", "advil", "medicine", "sunscreen", "pens", "pen", "tape", "glue", "light", "fertilizer", "mulch", "seed", "tp", "deo",
     )
 
     /** Phrases that make a line header/footer/payment junk. Matched as whole words against the upper-cased line. */
@@ -98,11 +100,15 @@ internal object ReceiptLexicon {
         "salt", "peppercorns", "flakes", "garlic powder", "onion powder", "chili powder", "curry", "sage", "dill", "cardamom", "ginger powder",
     )
 
+    /** Shelf-stable snacks that mention a fridge word ("sunchips harvest cheddar"). */
+    private val shelfSnackWords = setOf("chips", "sunchips", "crackers", "cracker", "cookies", "cereal", "popcorn", "smartfood", "pretzels", "snack", "snacks")
+
     fun guessLocation(name: String): PantryLocation {
         val words = name.lowercase().split(' ', '-').filter { it.isNotBlank() }.toSet()
         if (words.any { it in frozenWords }) return PantryLocation.FREEZER
         if ("powder" in words || "dried" in words || "ground" in words && words.any { it in spiceWords }) return PantryLocation.SPICES
         if (words.any { it in spiceWords } || (name.lowercase().contains("black pepper"))) return PantryLocation.SPICES
+        if (words.any { it in shelfSnackWords }) return PantryLocation.PANTRY
         if (words.any { it in fridgeWords }) return PantryLocation.FRIDGE
         return PantryLocation.PANTRY
     }

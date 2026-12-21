@@ -68,7 +68,8 @@ class ClaudeClient(private val apiKey: String, private val model: String = DEFAU
         } catch (e: AnthropicIoException) { ioFailure(e.cause ?: e)
         } catch (e: AnthropicServiceException) {
             val code = e.statusCode()
-            if (code >= 500 || code == 408 || code == 529) AiResult.Network("Server error ($code)") else AiResult.BadResponse("HTTP $code: ${e.message}")
+            if (code == 404) AiResult.ModelUnavailable(e.message ?: "Model not found")
+            else if (code >= 500 || code == 408 || code == 529) AiResult.Busy("Server error ($code)") else AiResult.BadResponse("HTTP $code: ${e.message}")
         } catch (e: com.anthropic.errors.AnthropicException) { AiResult.BadResponse(e.message ?: "Unexpected reply from Anthropic.")
         }
     }

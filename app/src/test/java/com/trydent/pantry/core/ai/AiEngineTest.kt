@@ -137,7 +137,7 @@ class AiEngineTest {
             assertTrue(OpenAiCompatClient(url, "k", "m", false).complete(req()) is AiResult.RateLimited)
         }
         server(MockResponse(503, "{}")) { _, url ->
-            assertTrue(OpenAiCompatClient(url, "k", "m", false).complete(req()) is AiResult.Network)
+            assertTrue(OpenAiCompatClient(url, "k", "m", false).complete(req()) is AiResult.Busy)
         }
     }
 
@@ -271,5 +271,9 @@ class AiEngineTest {
         assertEquals("lb", items[1].unit); assertEquals(PantryLocation.PANTRY, items[1].location)
         assertEquals(1, f.last!!.images.size)
         assertTrue(runCatching { PantryChef.buildReceiptRequest(null, null) }.isFailure)
+        // The receipt line comes back for checking, and guessed names are not ticked by default.
+        val g = PantryChef.parseReceiptReply("""{"items":[{"name":"qx zt upep","quantity":5,"line":"QX ZT UPEP 012345000770 F 4.93 R","unsure":true},{"name":"orange soda","quantity":2,"line":"ORANGE SODA","unsure":false}]}""")
+        assertEquals("QX ZT UPEP 012345000770 F 4.93 R", g[0].raw)
+        assertFalse(g[0].defaultSelected); assertTrue(g[1].defaultSelected)
     }
 }

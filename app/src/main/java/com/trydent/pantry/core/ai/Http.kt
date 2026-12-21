@@ -53,8 +53,10 @@ internal fun httpFailure(a: HttpAnswer): AiResult.Failure {
     val msg = errorMessage(a.body) ?: "HTTP ${a.code}"
     return when {
         a.code == 401 || a.code == 403 -> AiResult.Auth(msg)
+        a.code == 404 || a.code == 410 -> AiResult.ModelUnavailable(msg)
+        a.code == 400 && ("model_not_found" in a.body || "NOT_FOUND" in a.body) -> AiResult.ModelUnavailable(msg)
         a.code == 429 -> AiResult.RateLimited(msg)
-        a.code == 408 || a.code >= 500 -> AiResult.Network("Server error: $msg")
+        a.code == 408 || a.code >= 500 -> AiResult.Busy(msg)
         else -> AiResult.BadResponse("HTTP ${a.code}: $msg")
     }
 }

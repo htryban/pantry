@@ -13,6 +13,7 @@ object SchemaUtil {
     fun str(description: String? = null): JsonObject = buildJsonObject { put("type", "string"); description?.let { put("description", it) } }
     fun num(description: String? = null): JsonObject = buildJsonObject { put("type", "number"); description?.let { put("description", it) } }
     fun int(description: String? = null): JsonObject = buildJsonObject { put("type", "integer"); description?.let { put("description", it) } }
+    fun bool(description: String? = null): JsonObject = buildJsonObject { put("type", "boolean"); description?.let { put("description", it) } }
     fun arr(items: JsonElement, description: String? = null): JsonObject = buildJsonObject { put("type", "array"); put("items", items); description?.let { put("description", it) } }
     fun enumOf(values: List<String>, description: String? = null): JsonObject = buildJsonObject {
         put("type", "string"); put("enum", JsonArray(values.map { JsonPrimitive(it) })); description?.let { put("description", it) }

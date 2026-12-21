@@ -65,6 +65,8 @@ private data class ReceiptReplyItem(
     val unit: String = "",
     val size: String = "",
     val location: String = "PANTRY",
+    val line: String = "",
+    val unsure: Boolean = false,
 )
 
 /**
@@ -114,6 +116,10 @@ Rules:
 
 Rules:
 - Expand store abbreviations into plain food names in lower case ("GV CRSHD TOM 28OZ" -> "crushed tomatoes", size "28 oz"). Drop brand names unless they define the product.
+- Receipt names are the store's heavily abbreviated, truncated product names, often followed by a UPC and tax flags. At Walmart an F before the price or an R after it marks food, and X (or T) marks a taxable non-food item, so skip X-only lines. Expand each name to the generic grocery item a shopper would recognise. Use a brand name only when the brand IS the product (SunChips, Pepsi, Smartfood).
+- When you cannot tell what an abbreviation means, do not invent a product. Keep a cleaned-up, lower-case version of the receipt text instead (without UPC, flags or price), e.g. "smfd fibe or" rather than a guessed "fiber orange drink", and set unsure to true. Set unsure to true for every name you had to guess.
+- A line that is only a store brand ("GREAT VALUE") does not say what the item is: keep it as "great value item" with unsure true. Never fill it in from a neighbouring line.
+- line is the item's own receipt line copied exactly as printed (name, UPC, flag, price), so the user can check your reading.
 - Skip everything that is not food or drink: bags, bottle deposits, tax, totals, payment lines, coupons and discounts, cleaning and paper goods, pet food, health and beauty items, gift cards.
 - quantity is the number of packages bought (1 if not shown), or the weight for weighed produce/meat with unit "lb" or "kg". unit is "" for plain counts. size is the package size as printed ("28 oz", "12 ct") or "".
 - location is where it is normally stored: PANTRY (shelf-stable, produce that keeps), FRIDGE (dairy, eggs, meat, fresh herbs, leafy greens), FREEZER (frozen items), SPICES (dried herbs and spices, seasonings), or OTHER.
@@ -147,6 +153,7 @@ Rules:
                 SchemaUtil.obj(
                     "name" to SchemaUtil.str(), "quantity" to SchemaUtil.num(), "unit" to SchemaUtil.str(),
                     "size" to SchemaUtil.str(), "location" to SchemaUtil.enumOf(LOCATIONS),
+                    "line" to SchemaUtil.str(), "unsure" to SchemaUtil.bool(),
                 ),
             ),
         )
@@ -238,8 +245,9 @@ Rules:
                     unit = i.unit.trim().ifEmpty { null },
                     size = i.size.trim(),
                     location = PantryLocation.entries.firstOrNull { it.name.equals(i.location.trim(), true) } ?: PantryLocation.PANTRY,
-                    confidence = 0.85f,
-                    raw = "",
+                    // Guessed names stay unticked until the user has looked at them.
+                    confidence = if (i.unsure) 0.4f else 0.85f,
+                    raw = i.line.trim(),
                 )
             }
         }

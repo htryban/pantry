@@ -24,23 +24,76 @@ import com.trydent.pantry.ui.common.centerPad
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** In-memory model lists per provider, tagged with the key/URL they were fetched with. Lives for the process. */
+private val modelCache = mutableMapOf<AiProvider, Pair<String, List<AiModel>>>()
+
 /** Friendly one-liner for a failed AI request. */
 fun friendlyAiError(f: AiResult.Failure): String = when (f) {
     AiResult.NotConfigured -> "The AI assistant isn't set up yet."
     is AiResult.Auth -> "The server rejected the key. Check it in AI assistant settings."
+    is AiResult.ModelUnavailable -> "That model isn't available for your key. Pick another from the list."
     is AiResult.RateLimited -> "Rate limited or out of quota. Wait a bit and try again."
+    is AiResult.Busy -> "The AI service is busy or having trouble right now. Try again in a minute."
     is AiResult.Network -> "Couldn't reach the server. Check your connection or the server address. ${f.message}".trim()
     is AiResult.BadResponse -> "The model's reply couldn't be used. Trying again, or another model, often helps. ${f.message}".trim()
     is AiResult.Refused -> "The model declined this request. ${f.message}".trim()
 }
 
-private data class KeyHelp(val label: String, val url: String)
+private data class KeyHelp(val title: String, val steps: List<String>, val note: String?, val buttonLabel: String?, val url: String?)
 
 private fun keyHelp(p: AiProvider) = when (p) {
-    AiProvider.CLAUDE -> KeyHelp("console.anthropic.com", "https://console.anthropic.com/settings/keys")
-    AiProvider.OPENAI -> KeyHelp("platform.openai.com/api-keys", "https://platform.openai.com/api-keys")
-    AiProvider.GEMINI -> KeyHelp("aistudio.google.com/apikey", "https://aistudio.google.com/apikey")
-    AiProvider.CUSTOM -> null
+    AiProvider.GEMINI -> KeyHelp(
+        "Get a Gemini key (free tier available)",
+        listOf(
+            "Open Google AI Studio and sign in with a Google account.",
+            "Tap \"Create API key\" (accept the terms; let it create a project if asked).",
+            "Copy the key, paste it above, then tap \"Test connection\".",
+        ),
+        "Free tier works without billing, with rate limits. On the free tier Google may use prompts to improve its products; turn on billing in AI Studio to stop that.",
+        "Get a key", "https://aistudio.google.com/apikey",
+    )
+    AiProvider.CLAUDE -> KeyHelp(
+        "Get a Claude key",
+        listOf(
+            "Sign in to the Claude Console. It needs API credits, which are separate from a claude.ai subscription.",
+            "Create a key, copy it and paste it above.",
+        ),
+        "Max and Team plans may include monthly API credits you can claim on claude.ai.",
+        "Get a key", "https://platform.claude.com/settings/keys",
+    )
+    AiProvider.OPENAI -> KeyHelp(
+        "Get an OpenAI key",
+        listOf(
+            "Sign in to the OpenAI platform. It needs prepaid API credits, which are separate from ChatGPT Plus.",
+            "Create a secret key, copy it and paste it above.",
+        ),
+        null, "Get a key", "https://platform.openai.com/api-keys",
+    )
+    AiProvider.CUSTOM -> KeyHelp(
+        "Use your own server",
+        listOf(
+            "Any OpenAI-compatible endpoint works: Ollama, llama.cpp server, LM Studio, vLLM, or a Hermes model on your own server.",
+            "Enter the base URL, for example http://raft:11434/v1 (Ollama), and the model name.",
+            "The API key is optional.",
+        ),
+        null, null, null,
+    )
+}
+
+@Composable
+private fun KeyHelpBlock(h: KeyHelp, onOpen: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(h.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        h.steps.forEachIndexed { i, step ->
+            Text("${i + 1}. $step", style = MaterialTheme.typography.bodyMedium)
+        }
+        h.note?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (h.url != null && h.buttonLabel != null) {
+            OutlinedButton(onClick = { onOpen(h.url) }) { Text(h.buttonLabel) }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -60,6 +113,8 @@ fun AiSettingsScreen(onBack: () -> Unit) {
     var showKey by remember { mutableStateOf(false) }
     var models by remember { mutableStateOf<List<AiModel>>(emptyList()) }
     var modelMenu by remember { mutableStateOf(false) }
+    var customModel by remember { mutableStateOf(false) }
+    var loadedFor by remember { mutableStateOf<String?>(null) }
     var modelsLoading by remember { mutableStateOf(false) }
     var modelsError by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
@@ -69,7 +124,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
     suspend fun loadFields(p: AiProvider) {
         val c = store.configFor(p)
         apiKey = c.apiKey; baseUrl = c.baseUrl; model = c.model; format = c.customFormat
-        models = emptyList(); modelsError = null; testMsg = null
+        models = modelCache[p]?.second.orEmpty(); loadedFor = modelCache[p]?.first; modelsError = null; testMsg = null; customModel = false
     }
     LaunchedEffect(Unit) {
         provider = store.current().provider
@@ -83,16 +138,40 @@ fun AiSettingsScreen(onBack: () -> Unit) {
 
     fun current() = AiConfig(provider, model.trim(), baseUrl.trim(), apiKey.trim(), format)
 
+    fun canList(c: AiConfig) = c.apiKey.isNotBlank() || (c.provider == AiProvider.CUSTOM && c.baseUrl.isNotBlank())
+
     fun loadModels() {
         val c = current()
+        val p = c.provider ?: return
+        val sig = p.name + "|" + c.apiKey + "|" + c.baseUrl
         scope.launch {
             modelsLoading = true; modelsError = null
             Ai.listModels(c).fold(
-                { list -> models = list; modelsError = if (list.isEmpty()) "The server returned no models." else null; modelMenu = list.isNotEmpty() },
+                { list ->
+                    modelCache[p] = sig to list
+                    if (provider == p) {
+                        models = list; loadedFor = sig
+                        modelsError = if (list.isEmpty()) "No suitable models found for this key." else null
+                        if (p != AiProvider.CUSTOM) {
+                            val pick = ModelRanking.choose(model.trim(), Ai.fallbackModel(p), list)
+                            if (pick != model.trim()) model = pick
+                        }
+                    }
+                },
                 { e -> modelsError = (e as? AiException)?.failure?.let(::friendlyAiError) ?: (e.message ?: "Couldn't load models") },
             )
             modelsLoading = false
         }
+    }
+    // Load the list automatically once a key is entered (or the screen opens with a saved key).
+    LaunchedEffect(ready, provider, apiKey, baseUrl) {
+        val c = current()
+        val p = c.provider
+        if (!ready || p == null || !canList(c)) return@LaunchedEffect
+        val sig = p.name + "|" + c.apiKey + "|" + c.baseUrl
+        if (modelCache[p]?.first == sig) { models = modelCache[p]!!.second; loadedFor = sig; return@LaunchedEffect }
+        delay(800)
+        loadModels()
     }
 
     fun openUrl(url: String) {
@@ -153,12 +232,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                             }
                         },
                     )
-                    keyHelp(p)?.let { h ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Get a key at", style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { openUrl(h.url) }) { Text(h.label) }
-                        }
-                    }
+                    KeyHelpBlock(keyHelp(p), ::openUrl)
 
                     if (p == AiProvider.CUSTOM) {
                         Text("JSON mode", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
@@ -177,32 +251,66 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                     }
 
                     Text("Model", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    Box {
+                    val selected = models.firstOrNull { it.id == model.trim() } ?: models.firstOrNull { model.isBlank() && it.recommended }
+                    val listing = canList(current())
+                    val refresh: @Composable () -> Unit = {
+                        if (modelsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        else IconButton(onClick = ::loadModels, enabled = listing) { Icon(Icons.Default.Refresh, "Reload models") }
+                    }
+                    if (models.isEmpty()) {
+                        // Nothing listed (not loaded yet, failed, or a server without /models): plain text field.
                         OutlinedTextField(
                             model, { model = it }, Modifier.fillMaxWidth(), singleLine = true,
                             label = { Text("Model") },
-                            placeholder = { Text(current().effectiveModel.ifBlank { "Load the list or type a model name" }) },
+                            placeholder = { Text(current().effectiveModel.ifBlank { "Model name" }) },
                             supportingText = {
-                                Text(modelsError ?: if (model.isBlank() && current().effectiveModel.isNotBlank()) "Using the default: ${current().effectiveModel}"
-                                else "Tap the refresh icon to list what your key can use.")
+                                Text(modelsError ?: if (modelsLoading) "Loading available models..."
+                                else if (model.isBlank() && current().effectiveModel.isNotBlank()) "Using the default: ${current().effectiveModel}"
+                                else if (listing) "Tap refresh to list what your key can use." else "Enter your key to list models, or type a model name.")
                             },
                             isError = modelsError != null,
-                            trailingIcon = {
-                                if (modelsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                else Row {
-                                    IconButton(onClick = ::loadModels, enabled = current().let { it.apiKey.isNotBlank() || (p == AiProvider.CUSTOM && it.baseUrl.isNotBlank()) }) {
-                                        Icon(Icons.Default.Refresh, "Load models")
-                                    }
-                                    if (models.isNotEmpty()) IconButton(onClick = { modelMenu = true }) { Icon(Icons.Default.ArrowDropDown, "Choose model") }
-                                }
-                            },
+                            trailingIcon = refresh,
                         )
-                        DropdownMenu(modelMenu, { modelMenu = false }, Modifier.heightIn(max = 360.dp)) {
-                            models.forEach { m ->
-                                DropdownMenuItem(text = { Text(m.label) }, onClick = { model = m.id; modelMenu = false },
-                                    leadingIcon = { if (m.id == model) Icon(Icons.Default.Check, null) })
+                    } else {
+                        ExposedDropdownMenuBox(modelMenu, { modelMenu = it }) {
+                            OutlinedTextField(
+                                value = if (customModel) "Custom model id..." else selected?.label ?: model,
+                                onValueChange = {}, readOnly = true, singleLine = true,
+                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                                label = { Text("Model") },
+                                supportingText = {
+                                    Text(modelsError ?: if (customModel) "Type any model id below."
+                                    else (selected?.id ?: model).let { id -> if (selected?.recommended == true) "$id  -  Recommended" else id })
+                                },
+                                isError = modelsError != null,
+                                trailingIcon = { Row(verticalAlignment = Alignment.CenterVertically) { refresh(); ExposedDropdownMenuDefaults.TrailingIcon(modelMenu) } },
+                            )
+                            ExposedDropdownMenu(modelMenu, { modelMenu = false }) {
+                                models.forEach { m ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Text(m.label)
+                                                    if (m.recommended) Text("Recommended", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                                }
+                                                if (m.label != m.id) Text(m.id, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        onClick = { model = m.id; customModel = false; modelMenu = false },
+                                        leadingIcon = { if (!customModel && m.id == model.trim()) Icon(Icons.Default.Check, null) },
+                                    )
+                                }
+                                HorizontalDivider()
+                                DropdownMenuItem(text = { Text("Custom model id...") }, onClick = { customModel = true; modelMenu = false },
+                                    leadingIcon = { Icon(Icons.Default.Edit, null) })
                             }
                         }
+                        if (customModel) OutlinedTextField(
+                            model, { model = it }, Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text("Custom model id") },
+                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                        )
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -216,6 +324,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                                     is AiResult.Success -> true to "Connected. The assistant is ready."
                                     is AiResult.Failure -> false to friendlyAiError(r)
                                 }
+                                if (r is AiResult.ModelUnavailable) { modelMenu = false; loadModels() }
                                 testing = false
                             }
                         }, enabled = !testing && current().isConfigured) {
@@ -253,7 +362,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                 confirmClear = false
                 scope.launch {
                     store.clearAll()
-                    provider = null; apiKey = ""; baseUrl = ""; model = ""; models = emptyList(); testMsg = null
+                    provider = null; apiKey = ""; baseUrl = ""; model = ""; models = emptyList(); modelCache.clear(); testMsg = null
                     snackbar.showSnackbar("AI keys removed")
                 }
             }) { Text("Remove") }

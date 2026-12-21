@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 data class AiConfig(
     val provider: AiProvider? = null,
     val model: String = "",
-    /** CUSTOM: required (e.g. "http://raft:11434/v1"). OPENAI: optional override of https://api.openai.com/v1. */
+    /** CUSTOM: required (e.g. "http://myserver:11434/v1"). OPENAI: optional override of https://api.openai.com/v1. */
     val baseUrl: String = "",
     val apiKey: String = "",
     val customFormat: ResponseFormatMode = ResponseFormatMode.SCHEMA,

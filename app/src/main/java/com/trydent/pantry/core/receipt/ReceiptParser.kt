@@ -33,8 +33,10 @@ object ReceiptParser {
     fun parse(lines: List<String>, vocabulary: Collection<String> = emptyList()): List<ReceiptItem> {
         val vocab = vocabulary.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
         val out = ArrayList<Cand>()
-        for (rawLine in lines) {
-            val line = rawLine.replace('\u00A0', ' ').replace(Regex("\\s+"), " ").trim()
+        // Walmart-style receipt: item lines carry a 12-13 digit UPC, and F/R vs X flags mean food vs non-food.
+        val rows = lines.map { fixUpc(it.replace('\u00A0', ' ').replace(Regex("\\s+"), " ").trim()) }
+        upcStyle = rows.any { upcAny.containsMatchIn(it) }
+        for (line in rows) {
             if (line.length < 2) continue
             // Qty / weight line that belongs to the previous item ("2 @ 1.99", "1.23 lb @ 2.99/lb").
             if (qtyOnlyLine.matches(line) && !line.any { it.isLetter() && it !in "lbskgozLBSKGOZ" }) {
@@ -53,6 +55,33 @@ object ReceiptParser {
         return merged.values.mapNotNull { finish(it, vocab) }
     }
 
+    private var upcStyle = false
+    private val upcAny = Regex("(?<!\\d)\\d{12,13}(?!\\d)")
+    /** "NAME UPC [F] PRICE [R]" -> name part, flag before price, flag after price. */
+    private val upcLine = Regex("^(.*?(?<!\\d)\\d{12,13})\\s+(?:([A-Z])\\s+)?\\$?\\d{1,4}[.,]\\d{2}\\s*(-)?\\s*([A-Z]{1,2})?\\s*$")
+
+    /** "NAME UPC [F]" whose price landed on another row (creased or tilted receipt). */
+    private val upcNoPrice = Regex("^(.*[A-Za-z].*?(?<!\\d)\\d{12,13})(?:\\s+([A-Z]))?\\s*$")
+    private val gluedFlag = Regex("(?<!\\d)(\\d{12,13})([A-Z])(?![A-Za-z0-9])")
+    private val splitUpc = Regex("(?<![\\d.])(\\d{3,10}) (\\d{2,9})(?=\\s+(?:[A-Z]\\s+)?\\$?\\d{1,4}[.,]\\d{2}(?!\\d))")
+
+    /** Repairs OCR spacing around a barcode: "012345085570F" -> "012345085570 F", "012345275 170" -> "012345275170". */
+    private fun fixUpc(raw: String): String = splitUpc.replace(gluedFlag.replace(zeroInUpc(raw), "$1 $2")) { m ->
+        val joined = m.groupValues[1] + m.groupValues[2]
+        if (joined.length == 12) joined else m.value
+    }
+
+    /** The letter O read inside a 12-13 character barcode ("01234527517o"). */
+    private val upcWithO = Regex("(?<![A-Za-z0-9])(?=[0-9oO]*[oO])(?=(?:[oO]*\\d){9})[0-9oO]{12,13}(?![A-Za-z0-9])")
+    private fun zeroInUpc(line: String) = upcWithO.replace(line) { it.value.replace('o', '0').replace('O', '0') }
+
+    private fun foodSignal(flags: String): Boolean? = when {
+        !upcStyle || flags.isEmpty() -> null
+        'F' in flags || 'R' in flags -> true
+        'X' in flags || 'T' in flags -> false
+        else -> null
+    }
+
     private class Cand(
         var name: String,
         val raw: String,
@@ -60,6 +89,7 @@ object ReceiptParser {
         var unit: String?,
         var size: String,
         val hadPrice: Boolean,
+        val flags: String = "",
     )
 
     private fun applyQtyLine(c: Cand, line: String) {
@@ -92,10 +122,21 @@ object ReceiptParser {
         // Negative / discount price lines.
         val tp = trailingPrice.find(s)
         if (tp != null && tp.groupValues[2] == "-") return null
-        val hadPrice = tp != null || anyPrice.containsMatchIn(s)
+        val bare = if (tp == null) upcNoPrice.find(s) else null
+        val hadPrice = tp != null || bare != null || anyPrice.containsMatchIn(s)
         if (priceOnly.matches(s)) return null
         if (!hadPrice && ReceiptLexicon.storeNames.any { up.contains(it) }) return null
         if (!hadPrice && storeNumber.containsMatchIn(up)) return null
+
+        var flags = ""
+        val um = upcLine.find(s)
+        if (um != null && um.groupValues[3] != "-") {
+            flags = (um.groupValues[2] + um.groupValues[4]).uppercase()
+            s = um.groupValues[1]
+        } else if (bare != null) {
+            flags = bare.groupValues[2].uppercase()
+            s = bare.groupValues[1]
+        } else if (tp != null) flags = tp.groupValues[3].uppercase()
 
         // Weighted item embedded in the same line.
         weighQty.find(s)?.let {
@@ -124,6 +165,7 @@ object ReceiptParser {
         // Drop leading store-brand tokens (may be two: "GREAT VALUE").
         var i = 0
         while (i < tokens.size - 1 && tokens[i].lowercase() in ReceiptLexicon.brandPrefixes) i++
+        if (i > 0 && tokens[i].lowercase() == "value" && tokens[i - 1].lowercase() == "great") i = 0   // bare "GREAT VALUE"
         tokens = tokens.drop(i)
         // Non-food words anywhere => skip (except "tea bags").
         var lowerTokens = tokens.map { it.lowercase() }
@@ -143,7 +185,7 @@ object ReceiptParser {
         val name = expanded.filterIndexed { idx, w -> idx == 0 || w != expanded[idx - 1] }.joinToString(" ").trim()
         if (name.count { it.isLetter() } < 3) return null
         if (name.split(' ').all { it.length <= 2 }) return null
-        return Cand(name, original, qty, unit, size, hadPrice)
+        return Cand(name, original, qty, unit, size, hadPrice, flags)
     }
 
     private fun isJunk(up: String): Boolean {
@@ -186,6 +228,8 @@ object ReceiptParser {
             location = ReceiptLexicon.guessLocation(name),
             confidence = conf.coerceIn(0.05f, 0.99f),
             raw = c.raw,
+            flags = c.flags,
+            food = foodSignal(c.flags),
         )
     }
 

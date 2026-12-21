@@ -38,6 +38,15 @@ server and no account to create.
 - **Web app:** <https://htryban.github.io/pantry/> reads and edits the same recipes in any browser.
   Links added there are imported by the phone on its next sync (browsers can't read other sites).
 
+### Getting an API key
+
+In the app: Settings, AI assistant, pick a provider, paste the key, tap "Test connection". Keys are stored encrypted on the device.
+
+- **Gemini (free tier):** open [Google AI Studio](https://aistudio.google.com/apikey), sign in, tap "Create API key" (accept the terms; let it create a project if asked), copy the key. The free tier works without billing, with rate limits; on it Google may use prompts to improve its products. Turn on billing in AI Studio to stop that.
+- **Claude:** [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys). Needs a Claude Console account with API credits, separate from a claude.ai subscription (Max/Team plans may include monthly API credits claimable on claude.ai).
+- **OpenAI:** [platform.openai.com/api-keys](https://platform.openai.com/api-keys). Needs prepaid API credits, separate from ChatGPT Plus.
+- **Custom server:** any OpenAI-compatible endpoint (Ollama, llama.cpp server, LM Studio, vLLM, a Hermes model on your own server). Enter a base URL such as `http://myserver:11434/v1` (Ollama) and a model name; the key is optional.
+
 ## Install
 
 Download the APK from [Releases](https://github.com/htryban/pantry/releases) and open it.

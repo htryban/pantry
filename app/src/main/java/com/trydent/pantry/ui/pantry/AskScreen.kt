@@ -259,7 +259,7 @@ fun AskScreen(onBack: () -> Unit, onOpenRecipe: (String) -> Unit, onAiSettings: 
         ModalBottomSheet(onDismissRequest = { preview = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(s.title, style = MaterialTheme.typography.headlineSmall)
-                val meta = listOf(s.cuisine, s.recipe.servings.takeIf { it.isNotBlank() }?.let { "Serves $it" },
+                val meta = listOf(s.cuisine, s.recipe.servings.takeIf { it.isNotBlank() }?.let { "Serves ${it.replace(Regex("(?i)^serves\\s+|\\s*servings?$"), "")}" },
                     s.recipe.prepTime.takeIf { it.isNotBlank() }?.let { "Prep $it" }, s.recipe.cookTime.takeIf { it.isNotBlank() }?.let { "Cook $it" })
                     .filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
                 if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
