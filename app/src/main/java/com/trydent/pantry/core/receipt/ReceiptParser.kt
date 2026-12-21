@@ -48,7 +48,8 @@ object ReceiptParser {
         // Merge duplicates, then finish.
         val merged = LinkedHashMap<String, Cand>()
         for (c in out) {
-            val key = c.name + "|" + c.size + "|" + (c.unit ?: "")
+            // Same barcode = same product however OCR spelled it; different barcodes never merge.
+            val key = if (c.upc.isNotEmpty()) "upc|" + c.upc + "|" + (c.unit ?: "") else c.name + "|" + c.size + "|" + (c.unit ?: "")
             val ex = merged[key]
             if (ex == null) merged[key] = c else ex.qty = (ex.qty ?: 1.0) + (c.qty ?: 1.0)
         }
@@ -90,6 +91,7 @@ object ReceiptParser {
         var size: String,
         val hadPrice: Boolean,
         val flags: String = "",
+        val upc: String = "",
     )
 
     private fun applyQtyLine(c: Cand, line: String) {
@@ -185,7 +187,7 @@ object ReceiptParser {
         val name = expanded.filterIndexed { idx, w -> idx == 0 || w != expanded[idx - 1] }.joinToString(" ").trim()
         if (name.count { it.isLetter() } < 3) return null
         if (name.split(' ').all { it.length <= 2 }) return null
-        return Cand(name, original, qty, unit, size, hadPrice, flags)
+        return Cand(name, original, qty, unit, size, hadPrice, flags, upcAny.find(original)?.value.orEmpty())
     }
 
     private fun isJunk(up: String): Boolean {
@@ -230,6 +232,7 @@ object ReceiptParser {
             raw = c.raw,
             flags = c.flags,
             food = foodSignal(c.flags),
+            upc = c.upc,
         )
     }
 

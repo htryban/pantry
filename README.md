@@ -22,7 +22,9 @@ server and no account to create.
   "What can I make?" lists the recipes you can cook now or are one or two items away from.
   Checked-off groceries move to the pantry in one tap.
 - **Receipt scanning:** photograph a grocery receipt; the text is read on the phone and you tick
-  what to add to the pantry.
+  what to add to the pantry. Item barcodes are looked up in Open Food Facts to get proper product
+  names. Only the barcode numbers are sent, items the receipt marks as non-food are skipped, and
+  you can switch it off on the scan screen.
 - **Optional AI assistant:** bring your own key for Claude, OpenAI or Gemini, or point it at your own
   OpenAI-compatible server (Ollama, LM Studio, llama.cpp...). Ask for ideas like "Italian, quick,
   for 4" and get dishes you can make now, ones that need a short shopping trip, and ones with
@@ -58,6 +60,11 @@ Standard Gradle Android project (AGP 9.5, Kotlin 2.5, Compose). `./gradlew assem
 For Google sign-in, register an Android OAuth client for your package name and signing key in a
 Google Cloud project with the Drive API enabled and the `drive.appdata` scope on its consent
 screen. The web app needs a Web client in the **same** project: see [web/README.md](web/README.md).
+
+## Data sources
+
+Product data from [Open Food Facts](https://world.openfoodfacts.org), available under the Open
+Database License (ODbL).
 
 ## License
 

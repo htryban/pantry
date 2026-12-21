@@ -43,7 +43,12 @@ private suspend fun OkHttpClient.exec(req: Request): HttpAnswer = suspendCancell
     call.enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) { if (cont.isActive) cont.resumeWithException(e) }
         override fun onResponse(call: Call, response: Response) {
-            response.use { r -> if (cont.isActive) cont.resume(HttpAnswer(r.code, r.body?.string().orEmpty())) }
+            // Reading the body can fail too (stalled or cut off); without this the caller would wait forever.
+            val answer = try { response.use { r -> HttpAnswer(r.code, r.body?.string().orEmpty()) } } catch (e: IOException) {
+                if (cont.isActive) cont.resumeWithException(e)
+                return
+            }
+            if (cont.isActive) cont.resume(answer)
         }
     })
 }

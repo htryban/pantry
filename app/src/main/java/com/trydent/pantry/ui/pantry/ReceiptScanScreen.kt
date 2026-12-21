@@ -18,11 +18,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.trydent.pantry.PantryApp
 import com.trydent.pantry.core.ai.*
+import com.trydent.pantry.core.receipt.ProductLookup
+import com.trydent.pantry.core.receipt.ProductLookupException
+import com.trydent.pantry.core.receipt.ReceiptCleanup
 import com.trydent.pantry.core.receipt.ReceiptItem
 import com.trydent.pantry.core.receipt.ReceiptOcr
 import com.trydent.pantry.core.receipt.ReceiptParser
@@ -43,7 +47,7 @@ private class Row(val item: ReceiptItem, val checked: Boolean)
 private sealed interface Stage {
     data object Choose : Stage
     data object Working : Stage
-    data class Review(val notice: String?) : Stage
+    data class Review(val notice: String?, val found: Int = 0, val asked: Int = 0) : Stage
     data class Done(val message: String) : Stage
     data class Failed(val message: String) : Stage
 }
@@ -68,6 +72,9 @@ fun ReceiptScanScreen(onBack: () -> Unit, onAiSettings: () -> Unit) {
     val store = remember { AiConfigStore(ctx.applicationContext) }
     val config by store.config.collectAsState(AiConfig())
     val useAi by prefs.receiptAi.collectAsState(true)
+    val useBarcodes by prefs.receiptBarcodes.collectAsState(true)
+    val uriHandler = LocalUriHandler.current
+    var progress by remember { mutableStateOf("Reading the receipt...") }
     val snackbar = remember { SnackbarHostState() }
 
     var stage by remember { mutableStateOf<Stage>(Stage.Choose) }
@@ -80,6 +87,7 @@ fun ReceiptScanScreen(onBack: () -> Unit, onAiSettings: () -> Unit) {
 
     fun process(uri: Uri) {
         lastUri = uri
+        progress = "Reading the receipt..."
         stage = Stage.Working
         scope.launch {
             val lines = try { ReceiptOcr.recognize(ctx, uri) } catch (e: Exception) {
@@ -88,23 +96,32 @@ fun ReceiptScanScreen(onBack: () -> Unit, onAiSettings: () -> Unit) {
             rawText = lines.joinToString("\n")
             if (lines.none { it.isNotBlank() }) { stage = Stage.Failed("Couldn't read any items. Try a flatter, well-lit photo."); return@launch }
             val vocab = withContext(Dispatchers.Default) { PantryOps.ingredientNames(repo.recipes.value) + repo.pantry.value.map { it.name } }
-            var items = withContext(Dispatchers.Default) { ReceiptParser.parse(lines, vocab) }
-            var notice: String? = null
-            if (aiOn && useAi) {
-                val chef = Ai.clientFor(config)?.let { PantryChef(it) }
-                if (chef != null) try {
+            val parsed = withContext(Dispatchers.Default) { ReceiptParser.parse(lines, vocab) }
+            val chef = if (aiOn && useAi) Ai.clientFor(config)?.let { PantryChef(it) } else null
+            val res = ReceiptCleanup.run(
+                parsed,
+                lookup = if (useBarcodes) { codes -> progress = "Looking up barcodes..."; ProductLookup().find(codes) } else null,
+                aiLines = chef?.let { c -> { text -> progress = "Cleaning up with AI..."; c.parseReceipt(text, null) } },
+                aiFull = chef?.let { c -> {
+                    progress = "Cleaning up with AI..."
                     val jpeg = loadJpeg(ctx, uri, 1600)?.let { withContext(Dispatchers.Default) { recompress(it) } }
-                    val ai = chef.parseReceipt(rawText, jpeg)
-                    if (ai.isNotEmpty()) items = ai else notice = "The AI found no items, so this is the basic reading."
-                } catch (e: AiException) {
-                    notice = "AI cleanup failed (${friendlyAiError(e.failure)}) Showing the basic reading instead."
-                } catch (e: Exception) {
-                    notice = "AI cleanup failed. Showing the basic reading instead."
-                }
+                    c.parseReceipt(rawText, jpeg)
+                } },
+            )
+            val items = res.items
+            val notices = ArrayList<String>()
+            res.lookupError?.let { e ->
+                val m = (e as? ProductLookupException)?.message ?: "Couldn't look up the barcodes."
+                notices.add(if (res.foundCount > 0) m else if (chef != null && res.aiError == null && !res.aiEmpty) "$m Showing the AI reading instead." else "$m Showing the basic reading instead.")
             }
+            res.aiError?.let { e ->
+                notices.add(if (e is AiException) "AI cleanup failed (${friendlyAiError(e.failure)}) Showing the basic reading instead." else "AI cleanup failed. Showing the basic reading instead.")
+            }
+            if (res.aiEmpty) notices.add("The AI found no items, so this is the basic reading.")
+            val notice = notices.joinToString("\n").ifEmpty { null }
             if (items.isEmpty()) { stage = Stage.Failed("Couldn't read any items. Try a flatter, well-lit photo."); return@launch }
             rows.clear(); rows.addAll(items.map { Row(it, it.defaultSelected) })
-            stage = Stage.Review(notice)
+            stage = Stage.Review(notice, res.foundCount, res.askedCount)
         }
     }
 
@@ -164,10 +181,19 @@ fun ReceiptScanScreen(onBack: () -> Unit, onAiSettings: () -> Unit) {
                             Icon(Icons.Default.PhotoLibrary, null); Spacer(Modifier.width(8.dp)); Text("Choose image")
                         }
                     }
+                    Row(Modifier.fillMaxWidth().clickable { scope.launch { prefs.setReceiptBarcodes(!useBarcodes) } }, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Look up barcodes")
+                            Text("Sends item barcodes to Open Food Facts, a free public database, to get proper names. Skips items the receipt marks as non-food and sends nothing else from it.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(useBarcodes, { scope.launch { prefs.setReceiptBarcodes(it) } })
+                    }
                     if (aiOn) Row(Modifier.fillMaxWidth().clickable { scope.launch { prefs.setReceiptAi(!useAi) } }, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Clean up with AI")
-                            Text("Sends the receipt text and a small copy of the photo to ${config.provider?.label}.",
+                            Text(if (useBarcodes) "Sends the lines the barcodes can't identify to ${config.provider?.label}, or the whole receipt text and a small photo if no barcodes are found."
+                                else "Sends the receipt text and a small copy of the photo to ${config.provider?.label}.",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(useAi, { scope.launch { prefs.setReceiptAi(it) } })
@@ -176,7 +202,7 @@ fun ReceiptScanScreen(onBack: () -> Unit, onAiSettings: () -> Unit) {
                 Stage.Working -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(12.dp))
-                    Text(if (aiOn && useAi) "Reading the receipt and cleaning it up..." else "Reading the receipt...")
+                    Text(progress)
                 }
                 is Stage.Failed -> Column(Modifier.padding(horizontal = side + 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(st.message, style = MaterialTheme.typography.bodyLarge)
@@ -198,6 +224,11 @@ fun ReceiptScanScreen(onBack: () -> Unit, onAiSettings: () -> Unit) {
                     contentPadding = PaddingValues(start = side + 8.dp, end = side + 8.dp, bottom = 24.dp),
                 ) {
                     st.notice?.let { n -> item("notice") { Text(n, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.tertiary) } }
+                    if (st.found > 0) item("found") {
+                        Text("Found ${st.found} of ${st.asked} barcodes. Product names from Open Food Facts.",
+                            Modifier.clickable { runCatching { uriHandler.openUri("https://world.openfoodfacts.org") } }.padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    }
                     item("hint") {
                         Text("Tick what to add. Tap a name to fix it, or the place to move it.", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

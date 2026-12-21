@@ -73,7 +73,7 @@ private fun keyHelp(p: AiProvider) = when (p) {
         "Use your own server",
         listOf(
             "Any OpenAI-compatible endpoint works: Ollama, llama.cpp server, LM Studio, vLLM, or a Hermes model on your own server.",
-            "Enter the base URL, for example http://raft:11434/v1 (Ollama), and the model name.",
+            "Enter the base URL, for example http://myserver:11434/v1 (Ollama), and the model name.",
             "The API key is optional.",
         ),
         null, null, null,
@@ -218,7 +218,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                     if (p == AiProvider.CUSTOM) {
                         OutlinedTextField(baseUrl, { baseUrl = it }, Modifier.fillMaxWidth(), singleLine = true,
                             label = { Text("Server URL") },
-                            supportingText = { Text("http://192.168.1.10:11434/v1 or http://raft:8080/v1") },
+                            supportingText = { Text("http://192.168.1.10:11434/v1 or http://myserver:8080/v1") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                     }
                     OutlinedTextField(

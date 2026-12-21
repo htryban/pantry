@@ -294,3 +294,23 @@ class ReceiptParserTest {
         assertFalse(items.getValue("blu crtn 9m").defaultSelected)
     }
 }
+
+class ReceiptParserUpcTest {
+    private val head = "WALMART\nST# 1234 OP# 00001234 TE# 05 TR# 04321\n"
+    private fun parse(vararg l: String) = ReceiptParser.parse((head + l.joinToString("\n")).lines())
+
+    @Test fun upcIsFilled() {
+        val r = parse("GV WHOLE MLK GAL 007874202222 F 3.12", "NOUPC ITEM F 1.00")
+        assertEquals("007874202222", r.first { it.name.contains("milk") }.upc)
+    }
+    @Test fun sameUpcMergesEvenWhenNameDiffers() {
+        val r = parse("QX ZT UPEP 012345000770 F 4.93 R", "QX ZT UPFP 012345000770 F 4.93 R")
+        assertEquals(1, r.size); assertEquals(2.0, r[0].quantity)
+        assertTrue(r[0].raw.contains("UPEP"))
+    }
+    @Test fun differentUpcsNeverMerge() {
+        val r = parse("TST CHICKEN 012345000330 F 5.87 R", "TST CHICKEN 012345000331 F 5.87 R")
+        assertEquals(2, r.size)
+        assertEquals(setOf("012345000330", "012345000331"), r.map { it.upc }.toSet())
+    }
+}

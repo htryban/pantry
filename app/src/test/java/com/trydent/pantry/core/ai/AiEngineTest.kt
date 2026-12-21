@@ -181,7 +181,7 @@ class AiEngineTest {
         assertTrue(AiConfig(AiProvider.CLAUDE, apiKey = "k").isConfigured)
         assertFalse(AiConfig(AiProvider.OPENAI).isConfigured)
         assertFalse(AiConfig(AiProvider.CUSTOM, model = "m").isConfigured)
-        assertTrue(AiConfig(AiProvider.CUSTOM, model = "m", baseUrl = "http://raft:11434/v1").isConfigured)
+        assertTrue(AiConfig(AiProvider.CUSTOM, model = "m", baseUrl = "http://myserver:11434/v1").isConfigured)
         assertNull(Ai.clientFor(AiConfig()))
     }
 

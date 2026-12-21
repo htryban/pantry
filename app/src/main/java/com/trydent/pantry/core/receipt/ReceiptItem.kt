@@ -24,6 +24,8 @@ data class ReceiptItem(
     val flags: String = "",
     /** Store-flag food signal on UPC-style (Walmart) receipts: true = food, false = non-food, null = no signal. */
     val food: Boolean? = null,
+    /** Barcode digits as printed on the line (12-13), empty when none. */
+    val upc: String = "",
 ) {
     /** Whether the review screen should tick this row by default. */
     val defaultSelected: Boolean get() = food ?: (confidence >= CONFIDENT)

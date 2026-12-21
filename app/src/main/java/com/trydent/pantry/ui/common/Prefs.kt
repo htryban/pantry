@@ -49,6 +49,10 @@ class Prefs(private val context: Context) {
     /** Receipt scan: clean up the OCR text with the AI assistant when it is set up. */
     val receiptAi: Flow<Boolean> = context.uiStore.data.map { it[receiptAiKey] ?: true }
     suspend fun setReceiptAi(v: Boolean) { context.uiStore.edit { it[receiptAiKey] = v } }
+    private val receiptBarcodesKey = booleanPreferencesKey("receipt_barcode_lookup")
+    /** Receipt scan: look the barcodes of food lines up in Open Food Facts. */
+    val receiptBarcodes: Flow<Boolean> = context.uiStore.data.map { it[receiptBarcodesKey] ?: true }
+    suspend fun setReceiptBarcodes(v: Boolean) { context.uiStore.edit { it[receiptBarcodesKey] = v } }
 
     suspend fun setUnitSystem(s: UnitSystem) { context.uiStore.edit { it[unitKey] = s.name } }
 }
