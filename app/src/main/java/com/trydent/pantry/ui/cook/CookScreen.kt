@@ -2,6 +2,7 @@ package com.trydent.pantry.ui.cook
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
+import com.trydent.pantry.ui.common.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,19 +83,33 @@ fun CookScreen(id: String, factor: Double, system: UnitSystem, onClose: () -> Un
             }
         },
         bottomBar = {
-            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val short = LocalConfiguration.current.screenHeightDp < 480
+            val btnH = if (short) 44.dp else 56.dp
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = if (short) 6.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } },
-                    enabled = pager.currentPage > 0, modifier = Modifier.weight(1f).height(56.dp)) {
+                    enabled = pager.currentPage > 0, modifier = Modifier.weight(1f).height(btnH)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, null); Spacer(Modifier.width(8.dp)); Text("Back")
                 }
                 if (pager.currentPage < total - 1) Button(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
-                    modifier = Modifier.weight(1f).height(56.dp)) {
+                    modifier = Modifier.weight(1f).height(btnH)) {
                     Text(if (pager.currentPage == 0) "Start" else "Next"); Spacer(Modifier.width(8.dp)); Icon(Icons.AutoMirrored.Filled.ArrowForward, null)
-                } else Button(onClick = onClose, modifier = Modifier.weight(1f).height(56.dp)) { Text("Finish") }
+                } else Button(onClick = onClose, modifier = Modifier.weight(1f).height(btnH)) { Text("Finish") }
             }
         },
     ) { pad ->
-        HorizontalPager(pager, Modifier.padding(pad).fillMaxSize(), beyondViewportPageCount = 1) { page ->
+      BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
+        // Wide (unfolded, tablets, a phone on its side): the ingredients stay on the left, the step is on the right.
+        val wide = maxWidth >= 720.dp
+        val current = (pager.currentPage - 1).takeIf { it in stepIdx.indices }?.let { stepIdx[it] }
+        val railW = (maxWidth * 0.34f).coerceIn(280.dp, 420.dp)
+        Row(Modifier.fillMaxSize()) {
+        if (wide) {
+            IngredientsRail(view, checks, current, Modifier.width(railW).fillMaxHeight()) { i, c ->
+                com.trydent.pantry.ui.common.fileRepo.setChecked(id, i, c)
+            }
+            VerticalDivider()
+        }
+        HorizontalPager(pager, Modifier.weight(1f).fillMaxHeight(), beyondViewportPageCount = 1) { page ->
             Box(
                 Modifier.fillMaxSize().pointerInput(page, total) {
                     detectTapGestures { o ->
@@ -108,18 +124,20 @@ fun CookScreen(id: String, factor: Double, system: UnitSystem, onClose: () -> Un
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     when (page) {
-                        0 -> PrepPage(view, checks) { i, c -> com.trydent.pantry.ui.common.fileRepo.setChecked(id, i, c) }
+                        0 -> if (wide) {
+                            Text("Get ready", style = MaterialTheme.typography.headlineMedium)
+                            Text("Check off what you've got out, on the left. Swipe left to start.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else PrepPage(view, checks) { i, c -> com.trydent.pantry.ui.common.fileRepo.setChecked(id, i, c) }
                         total - 1 -> DonePage(recipe.name)
                         else -> {
                             val si = stepIdx[page - 1]
                             val step = view.steps[si]
-                            val wide = LocalConfiguration.current.screenWidthDp >= 700
                             val onTimer = { l: String, s: Int -> startTimer("${recipe.name} · $l", s) }
                             val text: @Composable ColumnScope.() -> Unit = {
                                 if (sectionFor[si].isNotBlank()) Text(sectionFor[si], style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                                 Text(
                                     stepAnnotated(step, onTimer),
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (wide) 32.sp else 28.sp, lineHeight = if (wide) 46.sp else 40.sp),
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (wide) 36.sp else 28.sp, lineHeight = if (wide) 50.sp else 40.sp),
                                 )
                             }
                             val side: @Composable ColumnScope.() -> Unit = {
@@ -134,8 +152,8 @@ fun CookScreen(id: String, factor: Double, system: UnitSystem, onClose: () -> Un
                                         )
                                     }
                                 }
-                                val used = view.fullIngredients(si)
-                                val partial = view.partialIngredients(si)
+                                val used = if (wide) emptyList() else view.fullIngredients(si)
+                                val partial = if (wide) emptyList() else view.partialIngredients(si)
                                 if (used.isNotEmpty() || partial.isNotEmpty()) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), shape = RoundedCornerShape(20.dp)) {
                                     Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         if (used.isNotEmpty()) {
@@ -149,12 +167,40 @@ fun CookScreen(id: String, factor: Double, system: UnitSystem, onClose: () -> Un
                                     }
                                 }
                             }
-                            if (wide) Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-                                Column(Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(20.dp), content = text)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp), content = side)
-                            } else { text(); side() }
+                            text(); side()
                         }
                     }
+                }
+            }
+        }
+        }
+      }
+    }
+}
+
+/** Wide cook mode: the whole ingredient list, checkable, with the ones this step uses picked out. */
+@Composable
+private fun IngredientsRail(view: RecipeView, checks: Set<Int>, step: Int?, modifier: Modifier, onToggle: (Int, Boolean) -> Unit) {
+    val used = remember(view, step) { if (step == null) emptySet() else (view.fullIngredients(step) + view.partialIngredients(step)).toSet() }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Ingredients", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+        view.scaled.forEachIndexed { i, p ->
+            if (p.isHeader) Text(FoodSafe.headerText(p.raw), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 10.dp))
+            else {
+                val c = i in checks
+                val hot = i in used
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if (hot) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onToggle(i, !c) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(c, null, Modifier.padding(horizontal = 8.dp))
+                    Text(view.ingredientTexts[i], style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (hot) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
+                        textDecoration = if (c) TextDecoration.LineThrough else null,
+                        modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp))
                 }
             }
         }

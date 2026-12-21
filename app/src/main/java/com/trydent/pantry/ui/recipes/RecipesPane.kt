@@ -27,6 +27,7 @@ import com.trydent.pantry.model.Category
 import com.trydent.pantry.model.CategoryKind
 import com.trydent.pantry.model.Recipe
 import com.trydent.pantry.ui.common.RecipeImage
+import com.trydent.pantry.ui.common.Scaffold
 import com.trydent.pantry.ui.imports.rememberPaprikaImport
 
 enum class SortOrder(val label: String) { RECENT("Recently added"), NAME("Name"), RATING("Rating") }
@@ -58,7 +59,11 @@ fun RecipesPane(
     onNew: () -> Unit,
     onImportUrl: () -> Unit,
     onEditCategories: () -> Unit,
+    addSheet: Boolean,
+    onAddSheet: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** False when the dock carries the add button itself (the card down the side). */
+    showFab: Boolean = true,
 ) {
     val repo = PantryApp.repo
     val recipes by repo.recipes.collectAsState()
@@ -69,12 +74,18 @@ fun RecipesPane(
     var favs by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableStateOf(SortOrder.RECENT) }
     var sortMenu by remember { mutableStateOf(false) }
-    var addSheet by remember { mutableStateOf(false) }
     val paprika = rememberPaprikaImport()
     val shown = remember(recipes, query, selected, categories, favs, sort) { filterRecipes(recipes, query, selected, categories, favs, sort) }
 
-    Box(modifier) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Scaffold(
+        modifier,
+        floatingActionButton = {
+            if (showFab) FloatingActionButton(onClick = { onAddSheet(true) }) { Icon(Icons.Default.Add, "Add recipe") }
+        },
+    ) { pad ->
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        // The list runs on to the bottom (under the dock when folded); its own padding keeps the last row clear.
+        Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding(), start = pad.calculateStartPadding(dir), end = pad.calculateEndPadding(dir))) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     query, { query = it }, Modifier.weight(1f), singleLine = true, shape = CircleShape,
@@ -107,34 +118,30 @@ fun RecipesPane(
             }
 
             if (recipes.isEmpty() && !loaded) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding()), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else if (recipes.isEmpty()) {
-                EmptyState(onImportUrl, paprika.start, onNew)
+                EmptyState(onImportUrl, paprika.start, onNew, Modifier.padding(bottom = pad.calculateBottomPadding()))
             } else if (shown.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding()), contentAlignment = Alignment.Center) {
                     Text("No recipes match.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyVerticalGrid(
-                    GridCells.Adaptive(168.dp),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                    GridCells.Adaptive(150.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = pad.calculateBottomPadding() + 88.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(shown, key = { it.id }) { r -> RecipeCard(r, r.id == selectedId) { onOpen(r.id) } }
                 }
             }
         }
-        FloatingActionButton(
-            onClick = { addSheet = true },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        ) { Icon(Icons.Default.Add, "Add recipe") }
     }
 
-    if (addSheet) ModalBottomSheet(onDismissRequest = { addSheet = false }) {
+    if (addSheet) ModalBottomSheet(onDismissRequest = { onAddSheet(false) }) {
         Column(Modifier.padding(bottom = 24.dp)) {
-            AddRow(Icons.Default.Language, "From website (paste URL)") { addSheet = false; onImportUrl() }
-            AddRow(Icons.Default.Edit, "Type it in") { addSheet = false; onNew() }
-            AddRow(Icons.Default.Restaurant, "From Paprika export") { addSheet = false; paprika.start() }
+            AddRow(Icons.Default.Language, "From website (paste URL)") { onAddSheet(false); onImportUrl() }
+            AddRow(Icons.Default.Edit, "Type it in") { onAddSheet(false); onNew() }
+            AddRow(Icons.Default.Restaurant, "From Paprika export") { onAddSheet(false); paprika.start() }
         }
     }
 }
@@ -149,9 +156,9 @@ private fun AddRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label:
 }
 
 @Composable
-private fun EmptyState(onUrl: () -> Unit, onPaprika: () -> Unit, onManual: () -> Unit) {
+private fun EmptyState(onUrl: () -> Unit, onPaprika: () -> Unit, onManual: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Icon(Icons.Default.MenuBook, null, Modifier.size(88.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(16.dp))

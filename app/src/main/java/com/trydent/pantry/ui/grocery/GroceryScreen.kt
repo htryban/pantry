@@ -22,6 +22,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.trydent.pantry.PantryApp
 import com.trydent.pantry.model.GroceryItem
+import com.trydent.pantry.ui.common.LocalDockOnTop
+import com.trydent.pantry.ui.common.Scaffold
 import kotlinx.coroutines.launch
 
 private val aisleOrder = listOf("Produce", "Meat & Seafood", "Dairy & Eggs", "Bakery", "Pantry", "Spices",
@@ -46,8 +48,12 @@ fun GroceryScreen(modifier: Modifier = Modifier) {
         scope.launch { GroceryOps.addManual(repo, t) }
     }
 
-    Column(modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Scaffold(modifier) { pad ->
+    val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.widthIn(max = 640.dp).fillMaxSize()
+        .padding(top = pad.calculateTopPadding(), start = pad.calculateStartPadding(dir), end = pad.calculateEndPadding(dir))) {
+        Row(Modifier.padding(start = 20.dp, end = 8.dp, top = if (LocalDockOnTop.current) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Grocery list", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             if (checked.isNotEmpty()) TextButton(onClick = { scope.launch { repo.deleteGroceryItems(checked.map { it.id }) } }) { Text("Clear checked") }
         }
@@ -58,13 +64,13 @@ fun GroceryScreen(modifier: Modifier = Modifier) {
             trailingIcon = { IconButton(onClick = ::add, enabled = text.isNotBlank()) { Icon(Icons.Default.Add, "Add item") } },
         )
         if (items.isEmpty()) {
-            Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Column(Modifier.fillMaxSize().padding(32.dp).padding(bottom = pad.calculateBottomPadding()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(Icons.Default.ShoppingCart, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(12.dp))
                 Text("Nothing to buy", style = MaterialTheme.typography.titleLarge)
                 Text("Add ingredients from any recipe, or type an item above.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        } else LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+        } else LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding() + 24.dp)) {
             grouped.forEach { (aisle, list) ->
                 item(key = "h-$aisle") {
                     Text(aisle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
@@ -80,6 +86,8 @@ fun GroceryScreen(modifier: Modifier = Modifier) {
                 items(checked, key = { it.id }) { g -> GroceryRow(g, { scope.launch { repo.saveGroceryItems(listOf(g.copy(checked = it))) } }, { scope.launch { repo.deleteGroceryItems(listOf(g.id)) } }) }
             }
         }
+    }
+    }
     }
 }
 

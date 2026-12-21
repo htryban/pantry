@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,8 @@ import com.trydent.pantry.PantryApp
 import com.trydent.pantry.core.food.UnitSystem
 import com.trydent.pantry.data.SyncState
 import com.trydent.pantry.ui.common.Prefs
+import com.trydent.pantry.ui.common.LocalDockOnTop
+import com.trydent.pantry.ui.common.Scaffold
 import com.trydent.pantry.sync.SignInStatus
 import com.trydent.pantry.ui.common.fileRepo
 import com.trydent.pantry.ui.imports.rememberPaprikaImport
@@ -67,8 +70,14 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
-    Column(modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp))
+    Scaffold(modifier) { pad ->
+    val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState())
+        .padding(top = pad.calculateTopPadding(), start = pad.calculateStartPadding(dir), end = pad.calculateEndPadding(dir))
+        .padding(bottom = pad.calculateBottomPadding() + 24.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.padding(start = 20.dp, top = if (LocalDockOnTop.current) 4.dp else 12.dp, bottom = 8.dp))
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
         Section("Account & sync")
@@ -154,6 +163,8 @@ fun SettingsScreen(onCategories: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.clickable {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/htryban/pantry")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             })
+    }
+    }
     }
     if (confirmSignOut) AlertDialog(
         onDismissRequest = { confirmSignOut = false }, title = { Text("Sign out?") },

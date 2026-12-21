@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
+import com.trydent.pantry.ui.common.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,8 @@ fun CategoriesScreen(onBack: () -> Unit) {
         },
         floatingActionButton = { ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Add") }) },
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
+        BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = com.trydent.pantry.ui.common.centerPad(maxWidth, 720.dp)).padding(bottom = 96.dp)) {
             for ((kind, label) in kinds) {
                 val list = cats.filter { it.kind == kind }.sortedBy { it.order }
                 Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
@@ -54,6 +56,7 @@ fun CategoriesScreen(onBack: () -> Unit) {
                     scope.launch { ordered.forEachIndexed { i, c -> if (c.order != i) repo.saveCategory(c.copy(order = i)) } }
                 }
             }
+        }
         }
     }
 

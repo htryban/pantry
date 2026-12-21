@@ -29,6 +29,11 @@ class Prefs(private val context: Context) {
     suspend fun setWallpaperColors(on: Boolean) { context.uiStore.edit { it[dynKey] = on } }
     suspend fun setThemeMode(m: String) { context.uiStore.edit { it[themeKey] = m } }
 
+    private val dockSideKey = booleanPreferencesKey("dock_side")
+    /** Unfolded: the tab dock is a card down the right side (true, the default) or a pill across the top. */
+    val dockSide: Flow<Boolean> = context.uiStore.data.map { it[dockSideKey] ?: true }
+    suspend fun setDockSide(side: Boolean) { context.uiStore.edit { it[dockSideKey] = side } }
+
     suspend fun setUnitSystem(s: UnitSystem) { context.uiStore.edit { it[unitKey] = s.name } }
 }
 

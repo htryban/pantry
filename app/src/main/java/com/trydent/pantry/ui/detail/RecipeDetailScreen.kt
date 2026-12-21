@@ -37,6 +37,7 @@ import com.trydent.pantry.PantryApp
 import com.trydent.pantry.core.food.UnitSystem
 import com.trydent.pantry.model.Recipe
 import com.trydent.pantry.ui.common.*
+import com.trydent.pantry.ui.common.Scaffold
 import com.trydent.pantry.ui.dev.FoodSafe
 import com.trydent.pantry.ui.grocery.GroceryOps
 import com.trydent.pantry.ui.timer.LocalStartTimer
@@ -112,9 +113,11 @@ fun RecipeDetailScreen(
         },
     ) { pad ->
         BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
-            val wide = maxWidth >= 700.dp
+            val wide = maxWidth >= 720.dp
             val hPad = if (wide) 32.dp else 16.dp
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 104.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Very wide panes keep a readable column in the middle.
+            Column(Modifier.widthIn(max = 880.dp).fillMaxWidth().padding(bottom = 104.dp)) {
                 RecipeImage(recipe, Modifier.padding(horizontal = hPad).fillMaxWidth().height(if (wide) 300.dp else 220.dp)
                     .clip(RoundedCornerShape(28.dp)), recipe.name)
                 Column(Modifier.padding(horizontal = hPad, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -167,6 +170,7 @@ fun RecipeDetailScreen(
                         if (recipe.nutrition.isNotBlank()) InfoCard("Nutrition", recipe.nutrition)
                     }
                 }
+            }
             }
         }
     }

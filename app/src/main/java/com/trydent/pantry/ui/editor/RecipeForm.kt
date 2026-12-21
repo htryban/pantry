@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import com.trydent.pantry.ui.common.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -128,7 +129,7 @@ fun RecipeFormScreen(
             val wide = maxWidth >= 700.dp
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
-                    .padding(horizontal = if (wide) 32.dp else 16.dp, vertical = 12.dp),
+                    .padding(horizontal = (if (wide) 32.dp else 16.dp) + com.trydent.pantry.ui.common.centerPad(maxWidth - (if (wide) 64.dp else 32.dp), 720.dp), vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Photo

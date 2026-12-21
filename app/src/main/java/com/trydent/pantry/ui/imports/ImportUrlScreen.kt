@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.*
+import com.trydent.pantry.ui.common.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -100,8 +101,9 @@ fun ImportUrlScreen(
                 TopAppBar(title = { Text("Import from a website") },
                     navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close") } })
             }) { pad ->
+                BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
                 Column(
-                    Modifier.padding(pad).fillMaxSize().padding(24.dp).widthIn(max = 640.dp),
+                    Modifier.fillMaxSize().padding(horizontal = com.trydent.pantry.ui.common.centerPad(maxWidth, 720.dp)).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     when (st) {
@@ -140,6 +142,7 @@ fun ImportUrlScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }
