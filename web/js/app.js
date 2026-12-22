@@ -67,7 +67,7 @@ function drawSync() {
   // banner
   let msg = null, action = null;
   if (!auth.clientIdConfigured()) { msg = "Sync isn't set up yet: add your Google client id in config.js (see README)."; action = ["Open settings", () => { location.hash = "#/settings"; }]; }
-  else if (!auth.hasSession()) { msg = "Sign in with Google to load your recipes from Drive."; action = ["Sign in", signInClick]; }
+  else if (!auth.hasSession()) { msg = "Sign in with Google to load your recipes from Drive. " + auth.SIGNIN_HINT; action = ["Sign in", signInClick]; }
   else if (s === "signedout") { msg = "Sign in again to keep syncing."; action = ["Sign in", signInClick]; }
   else if (s === "error") { msg = "Sync problem: " + syncStatus.message; action = ["Retry", () => syncNow()]; }
   else if (s === "offline") { msg = "You're offline. Changes are saved here and will sync later."; }
