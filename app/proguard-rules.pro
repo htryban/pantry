@@ -49,3 +49,8 @@
 -keep class com.google.mlkit.** { *; }
 -keep class com.google.android.gms.internal.mlkit_vision_text** { *; }
 -keep class com.google.android.gms.internal.mlkit_vision_common.** { *; }
+
+# ML Kit bundled barcode scanning: same story. Its native decoder (libbarhopper) calls back into Java by
+# name, and its generated protobuf classes are read by reflection, so renaming them breaks scanning.
+-keep class com.google.android.gms.internal.mlkit_vision_barcode** { *; }
+-keep class com.google.android.libraries.barhopper.** { *; }

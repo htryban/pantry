@@ -20,7 +20,8 @@ object ReceiptParser {
     private val xPrefix = Regex("^(\\d{1,2})\\s*[xX]\\s+(?=[A-Za-z])")
     private val qtyWord = Regex("^(?:QTY|QUANTITY)\\s*:?\\s*(\\d{1,3})\\s+", RegexOption.IGNORE_CASE)
     private val sizeToken = Regex("(?<![A-Za-z0-9.])(\\d{1,4}(?:[.,]\\d{1,2})?)\\s?(fl\\s?oz|oz|lbs?|gal|qt|pt|ct|pk|pack|l|ml|g|kg|dz|doz)(?![A-Za-z])", RegexOption.IGNORE_CASE)
-    private val codeToken = Regex("(?<![A-Za-z0-9])\\d{4,14}(?![A-Za-z0-9])")
+    /** Item codes, also with a tax flag glued on ("275170F"). */
+    private val codeToken = Regex("(?<![A-Za-z0-9])\\d{4,14}[A-Z]?(?![A-Za-z0-9])")
     private val leadFlag = Regex("^[A-Z]\\s+(?=\\d{4,})")
     private val trailFlag = Regex("\\s+[FNTABXE]$")
     private val discountRef = Regex("^\\s*\\d*\\s*/\\s*\\d+|^TPD\\b|^\\d{4,}\\s*/", RegexOption.IGNORE_CASE)
@@ -64,12 +65,16 @@ object ReceiptParser {
     /** "NAME UPC [F]" whose price landed on another row (creased or tilted receipt). */
     private val upcNoPrice = Regex("^(.*[A-Za-z].*?(?<!\\d)\\d{12,13})(?:\\s+([A-Z]))?\\s*$")
     private val gluedFlag = Regex("(?<!\\d)(\\d{12,13})([A-Z])(?![A-Za-z0-9])")
-    private val splitUpc = Regex("(?<![\\d.])(\\d{3,10}) (\\d{2,9})(?=\\s+(?:[A-Z]\\s+)?\\$?\\d{1,4}[.,]\\d{2}(?!\\d))")
+    /** A barcode read with one or two gaps, before a price, its flag possibly glued on ("012345 275170F 12.62"). */
+    private val splitUpc = Regex("(?<![\\d.])(?<!\\d )(\\d{2,10}(?: \\d{2,9}){1,2})([A-Z])?(?=\\s+(?:[A-Z]\\s+)?\\$?\\d{1,4}[.,]\\d{2}(?!\\d))")
 
-    /** Repairs OCR spacing around a barcode: "012345085570F" -> "012345085570 F", "012345275 170" -> "012345275170". */
+    /**
+     * Repairs OCR spacing around a barcode: "012345085570F" -> "012345085570 F", "012345275 170" -> "012345275170",
+     * "012345 275170F" -> "012345275170 F".
+     */
     private fun fixUpc(raw: String): String = splitUpc.replace(gluedFlag.replace(zeroInUpc(raw), "$1 $2")) { m ->
-        val joined = m.groupValues[1] + m.groupValues[2]
-        if (joined.length == 12) joined else m.value
+        val joined = m.groupValues[1].replace(" ", "")
+        if (joined.length == 12) (joined + " " + m.groupValues[2]).trim() else m.value
     }
 
     /** The letter O read inside a 12-13 character barcode ("01234527517o"). */
@@ -138,7 +143,10 @@ object ReceiptParser {
         } else if (bare != null) {
             flags = bare.groupValues[2].uppercase()
             s = bare.groupValues[1]
-        } else if (tp != null) flags = tp.groupValues[3].uppercase()
+        } else if (tp != null) {
+            flags = tp.groupValues[3].uppercase()
+            tp.groups[3]?.let { s = s.removeRange(it.range) }   // else the flag ends up in the name ("pepper r")
+        }
 
         // Weighted item embedded in the same line.
         weighQty.find(s)?.let {

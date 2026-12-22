@@ -19,9 +19,9 @@ object Ai {
         val model = config.effectiveModel
         return when (config.provider!!) {
             AiProvider.CLAUDE -> ClaudeClient(config.apiKey, model)
-            AiProvider.OPENAI -> OpenAiCompatClient(config.baseUrl.ifBlank { OPENAI_BASE }, config.apiKey, model, custom = false)
-            AiProvider.GEMINI -> GeminiClient(config.apiKey, model)
-            AiProvider.CUSTOM -> OpenAiCompatClient(config.baseUrl, config.apiKey, model, custom = true, format = config.customFormat)
+            AiProvider.OPENAI -> RetryingClient(OpenAiCompatClient(config.baseUrl.ifBlank { OPENAI_BASE }, config.apiKey, model, custom = false))
+            AiProvider.GEMINI -> RetryingClient(GeminiClient(config.apiKey, model))
+            AiProvider.CUSTOM -> RetryingClient(OpenAiCompatClient(config.baseUrl, config.apiKey, model, custom = true, format = config.customFormat))
         }
     }
 

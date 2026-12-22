@@ -59,6 +59,21 @@ class ProductLookup(
         return found
     }
 
+    /**
+     * One product by its 13-digit [ean] (the barcode scanner's lookup; never the search endpoint, which sometimes
+     * refuses anonymous users). Null when the database doesn't know it or has no usable name for it.
+     */
+    suspend fun read(ean: String): Product? {
+        val answer = try { http.get("${baseUrl.trimEnd('/')}/api/v2/product/$ean?fields=$FIELDS", headers) } catch (e: IOException) {
+            throw ProductLookupException("Couldn't reach Open Food Facts.")
+        }
+        if (busy(answer.code)) throw ProductLookupException("Open Food Facts is busy right now.")
+        if (answer.code == 404) return null
+        if (answer.code !in 200..299) throw ProductLookupException("Couldn't reach Open Food Facts.")
+        val found = parse(answer.body) ?: throw ProductLookupException("Open Food Facts sent a reply that couldn't be read.")
+        return found.values.firstOrNull()
+    }
+
     private val headers = mapOf("User-Agent" to "PantryApp/${BuildConfig.VERSION_NAME} (Android)")
     private fun busy(code: Int) = code == 429 || code >= 500
 

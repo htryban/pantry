@@ -25,6 +25,17 @@ server and no account to create.
   what to add to the pantry. Item barcodes are looked up in Open Food Facts to get proper product
   names. Only the barcode numbers are sent, items the receipt marks as non-food are skipped, and
   you can switch it off on the scan screen.
+- **Barcode scanning:** Pantry tab, camera button, "Scan barcodes". Point the camera at one package after
+  another; the phone buzzes for each barcode, with nothing to tap in between. Tap Done at the end to check the
+  list, fix anything, and add the lot in one tap. Names come from Open Food Facts (only the barcode number is
+  sent), or from names you typed before.
+  Scanning the same item again counts one more, and amounts are added to what you already have. Store-printed
+  labels (meat, deli, produce) are never looked up. Needs the camera permission, which taking photos for
+  recipes, receipts and food also asks for.
+- **Add from a photo:** Pantry tab, camera button, "Photo of food". Take or choose up to five photos of a pile
+  of groceries or of an open fridge, freezer or shelf, and the AI assistant lists the food it can see. You tick
+  what to add and fix names before anything reaches the pantry. Needs the optional AI assistant: the photos
+  (with location data removed) go to the provider you chose, only when you tap "Find food".
 - **Optional AI assistant:** bring your own key for Claude, OpenAI or Gemini, or point it at your own
   OpenAI-compatible server (Ollama, LM Studio, llama.cpp...). Ask for ideas like "Italian, quick,
   for 4" and get dishes you can make now, ones that need a short shopping trip, and ones with
@@ -64,7 +75,8 @@ screen. The web app needs a Web client in the **same** project: see [web/README.
 ## Data sources
 
 Product data from [Open Food Facts](https://world.openfoodfacts.org), available under the Open
-Database License (ODbL).
+Database License (ODbL). Receipt scanning and barcode scanning look products up there by barcode number;
+names you type for barcodes it doesn't know are remembered on the device only.
 
 ## License
 

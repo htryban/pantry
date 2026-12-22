@@ -33,7 +33,7 @@ fun friendlyAiError(f: AiResult.Failure): String = when (f) {
     is AiResult.Auth -> "The server rejected the key. Check it in AI assistant settings."
     is AiResult.ModelUnavailable -> "That model isn't available for your key. Pick another from the list."
     is AiResult.RateLimited -> "Rate limited or out of quota. Wait a bit and try again."
-    is AiResult.Busy -> "The AI service is busy or having trouble right now. Try again in a minute."
+    is AiResult.Busy -> "The AI service is overloaded or having trouble. Your key and quota are fine. Try again in a minute."
     is AiResult.Network -> "Couldn't reach the server. Check your connection or the server address. ${f.message}".trim()
     is AiResult.BadResponse -> "The model's reply couldn't be used. Trying again, or another model, often helps. ${f.message}".trim()
     is AiResult.Refused -> "The model declined this request. ${f.message}".trim()

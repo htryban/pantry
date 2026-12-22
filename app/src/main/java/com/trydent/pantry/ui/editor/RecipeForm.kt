@@ -23,17 +23,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import coil3.compose.AsyncImage
 import com.trydent.pantry.PantryApp
 import com.trydent.pantry.model.Category
 import com.trydent.pantry.model.CategoryKind
 import com.trydent.pantry.model.Recipe
 import com.trydent.pantry.ui.common.RecipeImage
+import com.trydent.pantry.ui.common.deleteCapture
 import com.trydent.pantry.ui.common.loadJpeg
+import com.trydent.pantry.ui.common.rememberPhotoCapture
+import com.trydent.pantry.ui.common.showCameraDenied
 import com.trydent.pantry.ui.dev.FoodSafe
 import kotlinx.coroutines.launch
-import java.io.File
 
 /** Editable copy of a recipe; shared by the editor and the import review screen. */
 class RecipeDraft(val base: Recipe, photo: ByteArray? = null) {
@@ -88,12 +89,11 @@ fun RecipeFormScreen(
     var saving by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
-    var captureUri by remember { mutableStateOf<Uri?>(null) }
-    val take = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val uri = captureUri
-        if (ok && uri != null) scope.launch {
+    val takePhoto = rememberPhotoCapture("cap", onDenied = { scope.launch { snackbar.showCameraDenied(ctx) } }) { uri ->
+        scope.launch {
             loadJpeg(ctx, uri)?.let { draft.newPhoto = it; draft.removePhoto = false }
                 ?: snackbar.showSnackbar("Could not read that photo")
+            deleteCapture(ctx, uri)
         }
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -142,14 +142,7 @@ fun RecipeFormScreen(
                     } else RecipeImage(Recipe(id = "", name = ""), Modifier.fillMaxSize())
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = {
-                        runCatching {
-                            val f = File(ctx.cacheDir, "capture").apply { mkdirs() }.let { File(it, "cap-${System.currentTimeMillis()}.jpg") }
-                            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
-                            captureUri = uri
-                            take.launch(uri)
-                        }
-                    }) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(8.dp)); Text("Take photo") }
+                    FilledTonalButton(onClick = takePhoto) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(8.dp)); Text("Take photo") }
                     FilledTonalButton(onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                         Icon(Icons.Default.PhotoLibrary, null); Spacer(Modifier.width(8.dp)); Text("Choose photo")
                     }

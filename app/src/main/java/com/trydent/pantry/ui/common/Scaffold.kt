@@ -3,6 +3,7 @@ package com.trydent.pantry.ui.common
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScaffoldDefaults
@@ -26,10 +27,14 @@ val LocalDockOnTop = compositionLocalOf { false }
 /**
  * Material's Scaffold, with the floating dock counted in its insets (see [LocalBottomOverlay]): a
  * screen's bottom padding, its floating button and snackbars keep clear of the dock. Every screen uses this one.
+ *
+ * With [avoidKeyboard] the whole screen, bottom bar included, ends above the open keyboard, so a field near the
+ * bottom scrolls into view and the last rows can be reached.
  */
 @Composable
 fun Scaffold(
     modifier: Modifier = Modifier,
+    avoidKeyboard: Boolean = true,
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
@@ -40,7 +45,7 @@ fun Scaffold(
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets.add(WindowInsets(bottom = LocalBottomOverlay.current)),
     content: @Composable (PaddingValues) -> Unit,
 ) = androidx.compose.material3.Scaffold(
-    modifier = modifier,
+    modifier = if (avoidKeyboard) modifier.imePadding() else modifier,
     topBar = topBar,
     bottomBar = bottomBar,
     snackbarHost = snackbarHost,

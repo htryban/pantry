@@ -108,7 +108,7 @@ data class PantryItem(
     val note: String = "",
     /** Always assumed on hand (salt, pepper, water, oil...): never reported missing. */
     val staple: Boolean = false,
-    /** Where it came from: "manual", "receipt", "grocery". */
+    /** Where it came from: "manual", "receipt", "grocery", "barcode" (scanned) or "photo" (found in a photo). */
     val source: String = "manual",
     val createdAt: Long = 0,
     val updatedAt: Long = 0,

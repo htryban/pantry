@@ -110,28 +110,93 @@ class ReceiptMergePlan(val updated: List<PantryItem>, val created: List<PantryIt
 }
 
 object ReceiptMerge {
-    /** Existing item with the same key -> IN_STOCK (+ quantity if the receipt gave one), otherwise a new item with source "receipt". */
-    fun plan(items: List<ReceiptItem>, pantry: List<PantryItem>, newId: () -> String = { UUID.randomUUID().toString() }): ReceiptMergePlan {
+    /**
+     * Merges reviewed [items] into the [pantry]. An existing item with the same key goes back IN_STOCK; otherwise a
+     * new item is created with the given [source] ("receipt", "barcode", "photo").
+     *
+     * Quantities: with [add] false (receipts, photos of a fridge, freezer or shelf) the new quantity replaces the old.
+     * With [add] true (scanned barcodes, photos of new groceries) it is added to what is there, when that is a plain
+     * count and the item isn't OUT; an OUT item starts from the new amount, and an item with no quantity stays
+     * without one. Either way a plain count never overwrites an amount that has a unit ("flour, 5 lb" stays),
+     * and two rows for the same item are added together when their units match.
+     */
+    fun plan(
+        items: List<ReceiptItem>, pantry: List<PantryItem>, newId: () -> String = { UUID.randomUUID().toString() },
+        add: Boolean = false, source: String = "receipt",
+    ): ReceiptMergePlan {
         val byKey = pantry.associateBy { PantryMatch.key(it.name) }
-        val seen = HashSet<String>()
         val updated = ArrayList<PantryItem>(); val created = ArrayList<PantryItem>()
-        for (it in items) {
+        for (it in collapse(items)) {
             val name = it.name.trim()
             val k = PantryMatch.key(name)
-            if (name.isEmpty() || k.isEmpty() || !seen.add(k)) continue
             val ex = byKey[k]
             if (ex != null) {
-                updated += ex.copy(
-                    status = PantryStatus.IN_STOCK,
-                    quantity = it.quantity ?: ex.quantity,
-                    unit = if (it.quantity != null) it.unit ?: ex.unit else ex.unit,
-                )
+                val (q, u) = amount(ex, it, add)
+                updated += ex.copy(status = PantryStatus.IN_STOCK, quantity = q, unit = u)
             } else {
                 val nice = name.replaceFirstChar { c -> c.uppercase() }
-                created += PantryOps.newItem(nice, it.location, quantity = it.quantity, unit = it.unit, source = "receipt")
+                created += PantryOps.newItem(nice, it.location, quantity = it.quantity, unit = it.unit, source = source)
                     .copy(id = newId(), note = it.size)
             }
         }
         return ReceiptMergePlan(updated, created)
+    }
+
+    /** One row per key, in order: rows for the same item are added together when their units match, else the later one is dropped. */
+    private fun collapse(items: List<ReceiptItem>): List<ReceiptItem> {
+        val out = LinkedHashMap<String, ReceiptItem>()
+        for (it in items) {
+            val name = it.name.trim()
+            val k = PantryMatch.key(name)
+            if (name.isEmpty() || k.isEmpty()) continue
+            val prev = out[k]
+            if (prev == null) out[k] = it
+            else if (prev.unit == it.unit && it.quantity != null) out[k] = prev.copy(quantity = (prev.quantity ?: 0.0) + it.quantity)
+        }
+        return out.values.toList()
+    }
+
+    /** The quantity and unit [ex] ends up with after [item] is merged into it. */
+    private fun amount(ex: PantryItem, item: ReceiptItem, add: Boolean): Pair<Double?, String?> {
+        val q = item.quantity ?: return ex.quantity to ex.unit
+        if (item.unit == null && ex.unit != null) return ex.quantity to ex.unit
+        if (add && ex.status != PantryStatus.OUT) {
+            if (ex.quantity == null) return null to ex.unit
+            if (ex.unit == item.unit) return (ex.quantity + q) to item.unit
+        }
+        return q to (item.unit ?: ex.unit)
+    }
+
+    /**
+     * What to tell the user about each of [items] before adding: "You have 2, will be 3", "Already in your pantry",
+     * or null when there is nothing useful to say. Computed with the same rules as [plan], so text and result agree.
+     * Rows with [included] false are described as if added alone.
+     */
+    fun hints(
+        items: List<ReceiptItem>, pantry: List<PantryItem>, add: Boolean = false, included: (Int) -> Boolean = { true },
+    ): List<String?> {
+        val byKey = pantry.associateBy { PantryMatch.key(it.name) }
+        val merged = collapse(items.filterIndexed { i, _ -> included(i) }).associateBy { PantryMatch.key(it.name) }
+        val firstOf = HashSet<String>()
+        return items.mapIndexed { i, row ->
+            val k = PantryMatch.key(row.name.trim())
+            if (row.name.isBlank() || k.isEmpty()) return@mapIndexed null
+            val inc = included(i)
+            if (inc && !firstOf.add(k)) {
+                return@mapIndexed if (row.unit == merged[k]?.unit) "Counted with the row above" else "Not added: same item as the row above"
+            }
+            val ex = byKey[k] ?: return@mapIndexed null
+            describe(ex, if (inc) merged[k] ?: row else row, add)
+        }
+    }
+
+    private fun describe(ex: PantryItem, item: ReceiptItem, add: Boolean): String {
+        val (q, u) = amount(ex, item, add)
+        val out = ex.status == PantryStatus.OUT
+        val had = if (out) "You're out" else if (ex.quantity != null) "You have ${PantryOps.quantityText(ex.quantity, ex.unit)}" else null
+        if (q != null && (q != ex.quantity || u != ex.unit || out)) {
+            return "${had ?: "You have it"}, will be ${PantryOps.quantityText(q, u)}"
+        }
+        return if (out) "Out in your pantry, will be back in stock" else "Already in your pantry"
     }
 }

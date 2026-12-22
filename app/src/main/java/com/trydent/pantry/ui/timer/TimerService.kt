@@ -14,10 +14,9 @@ import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
 import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.trydent.pantry.ui.common.vibrator
 import com.trydent.pantry.MainActivity
 import com.trydent.pantry.R
 import kotlinx.coroutines.CoroutineScope
@@ -171,10 +170,6 @@ class TimerService : Service() {
         player = null
         vibrator()?.cancel()
     }
-
-    private fun vibrator(): Vibrator? =
-        if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java)?.defaultVibrator
-        else @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
     override fun onDestroy() {
         stopAlarm()

@@ -54,12 +54,15 @@ private fun PantryStatus.next() = when (this) {
 private class EditorState(val item: PantryItem, val isNew: Boolean)
 
 /**
- * The Pantry tab. [onScanReceipt] is the hook for the receipt-scan phase: when non-null the overflow menu
- * shows "Scan receipt" and calls it.
+ * The Pantry tab. The camera button in its header opens a menu with the scanning screens: [onScanBarcodes],
+ * [onScanPhoto] and [onScanReceipt] (each entry only shows when its hook is non-null).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PantryScreen(modifier: Modifier = Modifier, onScanReceipt: (() -> Unit)? = null, onAsk: (() -> Unit)? = null) {
+fun PantryScreen(
+    modifier: Modifier = Modifier, onScanReceipt: (() -> Unit)? = null, onScanBarcodes: (() -> Unit)? = null,
+    onScanPhoto: (() -> Unit)? = null, onAsk: (() -> Unit)? = null,
+) {
     val repo = PantryApp.repo
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -75,6 +78,7 @@ fun PantryScreen(modifier: Modifier = Modifier, onScanReceipt: (() -> Unit)? = n
     var quick by rememberSaveable { mutableStateOf("") }
     var editor by remember { mutableStateOf<EditorState?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var scanMenu by remember { mutableStateOf(false) }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     fun settle() { focus.clearFocus(); keyboard?.hide() }
@@ -134,6 +138,23 @@ fun PantryScreen(modifier: Modifier = Modifier, onScanReceipt: (() -> Unit)? = n
             ) {
                 Row(Modifier.padding(start = 20.dp, end = 4.dp, top = if (LocalDockOnTop.current) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Pantry", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                    if (onScanBarcodes != null || onScanPhoto != null || onScanReceipt != null) Box {
+                        IconButton(onClick = { scanMenu = true }) { Icon(Icons.Default.PhotoCamera, "Scan") }
+                        DropdownMenu(scanMenu, { scanMenu = false }) {
+                            if (onScanBarcodes != null) DropdownMenuItem(
+                                text = { Text("Scan barcodes") }, leadingIcon = { Icon(Icons.Default.QrCodeScanner, null) },
+                                onClick = { scanMenu = false; onScanBarcodes() },
+                            )
+                            if (onScanPhoto != null) DropdownMenuItem(
+                                text = { Text("Photo of food") }, leadingIcon = { Icon(Icons.Default.PhotoCamera, null) },
+                                onClick = { scanMenu = false; onScanPhoto() },
+                            )
+                            if (onScanReceipt != null) DropdownMenuItem(
+                                text = { Text("Scan receipt") }, leadingIcon = { Icon(Icons.Default.ReceiptLong, null) },
+                                onClick = { scanMenu = false; onScanReceipt() },
+                            )
+                        }
+                    }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
                         DropdownMenu(menu, { menu = false }) {
@@ -141,10 +162,6 @@ fun PantryScreen(modifier: Modifier = Modifier, onScanReceipt: (() -> Unit)? = n
                                 text = { Text("Add low & out items to grocery list") }, enabled = lowOut.isNotEmpty(),
                                 leadingIcon = { Icon(Icons.Default.AddShoppingCart, null) },
                                 onClick = { menu = false; toGrocery(lowOut) },
-                            )
-                                            if (onScanReceipt != null) DropdownMenuItem(
-                                text = { Text("Scan receipt") }, leadingIcon = { Icon(Icons.Default.ReceiptLong, null) },
-                                onClick = { menu = false; onScanReceipt() },
                             )
                         }
                     }

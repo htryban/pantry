@@ -93,6 +93,35 @@ class ProductLookupTest {
         server(ok("not json")) { _, l -> assertTrue(try { l.find(listOf("1")); false } catch (e: ProductLookupException) { true }) }
     }
 
+    // ---- single read (the camera scanner)
+    private fun readError(l: ProductLookup, ean: String = "0049000006346") =
+        try { runBlocking { l.read(ean) }; null } catch (e: ProductLookupException) { e.message }
+
+    @Test fun readFindsOneProduct() = server(ok("""{"code":"49000006346","status":1,"product":{"code":"49000006346","product_name":"Coca-Cola Classic","brands":"Coca-Cola","quantity":"355 ml","categories_tags":["en:beverages","en:sodas"]}}""")) { s, l ->
+        val p = l.read("0049000006346")!!
+        val req = s.takeRequest()
+        assertEquals("/api/v2/product/0049000006346", req.requestUrl!!.encodedPath)
+        assertEquals("PantryApp/${BuildConfig.VERSION_NAME} (Android)", req.getHeader("User-Agent"))
+        assertTrue(req.requestUrl!!.queryParameter("fields")!!.contains("categories_tags"))
+        assertEquals("0049000006346", p.ean)        // an 8 to 12 digit code in the reply is padded to 13
+        assertEquals("coca-cola classic soda", p.name)
+        assertEquals("355 ml", p.size)
+        assertEquals(1, s.requestCount)             // never the search endpoint
+    }
+
+    @Test fun readUnknownOrNamelessIsNull() {
+        server(MockResponse().setResponseCode(404).setBody("""{"code":"1","status":0,"status_verbose":"product not found"}""")) { _, l -> assertNull(l.read("0000001000001")) }
+        server(ok("""{"code":"0000001000001","product":{"code":"0000001000001","product_name":"  "}}""")) { _, l -> assertNull(l.read("0000001000001")) }
+        server(ok("""{"status":0}""")) { _, l -> assertNull(l.read("0000001000001")) }
+    }
+
+    @Test fun readFailuresAreTyped() {
+        for (code in listOf(429, 500, 503)) server(MockResponse().setResponseCode(code)) { _, l -> assertEquals("Open Food Facts is busy right now.", readError(l)) }
+        server(MockResponse().setResponseCode(403)) { _, l -> assertEquals("Couldn't reach Open Food Facts.", readError(l)) }
+        server(ok("not json")) { _, l -> assertTrue(readError(l)!!.contains("couldn't be read")) }
+        assertEquals("Couldn't reach Open Food Facts.", readError(ProductLookup("http://127.0.0.1:1")))
+    }
+
     // ---- naming
     private fun name(p: String?, brands: String = "", vararg cats: String, en: String? = null, generic: String? = null) =
         ProductNaming.name(p, en, generic, brands.split(',').map { it.trim() }.filter { it.isNotEmpty() }, cats.toList())

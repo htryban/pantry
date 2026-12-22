@@ -1,6 +1,6 @@
 package com.trydent.pantry.core.receipt
 
-/** UPC / EAN helpers for the barcode digits printed on grocery receipts. Pure Kotlin. */
+/** UPC / EAN helpers for barcode digits, printed on grocery receipts or read by the camera. Pure Kotlin. */
 object Barcode {
     private fun digits(s: String) = s.isNotEmpty() && s.all { it in '0'..'9' }
 
@@ -20,6 +20,60 @@ object Barcode {
         for (i in 0 until 12) sum += (ean[i] - '0') * (if (i % 2 == 0) 1 else 3)
         return ean[12] - '0' == (10 - sum % 10) % 10
     }
+
+    /** True when the last digit of an 8-digit EAN-8 [code] is its correct check digit. */
+    private fun isValidEan8(code: String): Boolean {
+        if (code.length != 8 || !digits(code)) return false
+        var sum = 0
+        for (i in 0 until 7) sum += (code[i] - '0') * (if (i % 2 == 0) 3 else 1)
+        return code[7] - '0' == (10 - sum % 10) % 10
+    }
+
+    /**
+     * UPC-E ([s] is 6 or 7 digits, or 8 with number system and check digit) expanded to its 11-digit UPC-A body plus
+     * check digit, or null when it isn't valid (number system other than 0/1, wrong check digit).
+     */
+    private fun upcEToUpcA(s: String): String? {
+        if (!digits(s)) return null
+        val (ns, d) = when (s.length) {
+            6 -> '0' to s
+            7 -> s[0] to s.substring(1)
+            8 -> s[0] to s.substring(1, 7)
+            else -> return null
+        }
+        if (ns != '0' && ns != '1') return null
+        val body = ns + when (d[5]) {
+            '0', '1', '2' -> "${d.substring(0, 2)}${d[5]}0000${d.substring(2, 5)}"
+            '3' -> "${d.substring(0, 3)}00000${d.substring(3, 5)}"
+            '4' -> "${d.substring(0, 4)}00000${d[4]}"
+            else -> "${d.substring(0, 5)}0000${d[5]}"
+        }
+        val check = checkDigit(body)
+        if (s.length == 8 && s[7] - '0' != check) return null
+        return body + check
+    }
+
+    /**
+     * The 13-digit code (lookup key) for digits read by a camera, or null when they are not a valid barcode:
+     * UPC-A (12) and EAN-13 (13) need a correct check digit, EAN-8 is padded with zeros, and UPC-E ([upcE] true:
+     * 6, 7 or 8 digits) is expanded to UPC-A. Receipts go through [normalize] instead, which also repairs misprints.
+     */
+    fun fromScan(digits: String, upcE: Boolean): String? {
+        val s = digits.trim()
+        if (s.isEmpty() || !s.all { it in '0'..'9' }) return null
+        if (upcE) return upcEToUpcA(s)?.let { "0$it" }
+        return when (s.length) {
+            12, 13 -> if (isValid(s)) s.padStart(13, '0') else null
+            8 -> if (isValidEan8(s)) s.padStart(13, '0') else null
+            else -> null
+        }
+    }
+
+    /**
+     * True for in-store labels: UPC-A number system 2 or EAN-13 prefix 20-29 (random-weight meat, deli, produce).
+     * They only mean something in the shop that printed them, so they are never looked up or remembered.
+     */
+    fun isStoreLabel(ean13: String): Boolean = ean13.length == 13 && (ean13.startsWith("02") || ean13[0] == '2')
 
     /**
      * The 13-digit EAN to look up for a number printed on a receipt line, or null when it is not worth asking

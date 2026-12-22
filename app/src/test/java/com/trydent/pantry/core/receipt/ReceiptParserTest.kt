@@ -303,6 +303,24 @@ class ReceiptParserUpcTest {
         val r = parse("GV WHOLE MLK GAL 007874202222 F 3.12", "NOUPC ITEM F 1.00")
         assertEquals("007874202222", r.first { it.name.contains("milk") }.upc)
     }
+    /** A gap inside the barcode, with the food flag glued to its end or not. */
+    @Test fun splitUpcIsJoined() {
+        for (line in listOf("GV CUMIN 012345 275170F 2.48 R", "GV CUMIN 012345 275170 F 2.48 R", "GV CUMIN 0123 4527 5170F 2.48 R")) {
+            val r = parse(line)
+            assertEquals(line, 1, r.size)
+            assertEquals(line, "012345275170", r[0].upc)
+            assertEquals(line, "cumin", r[0].name)
+            assertEquals(line, true, r[0].food)
+        }
+    }
+    @Test fun unreadableUpcStaysOutOfTheName() {
+        val r = parse("GV CUMIN 01234 275170F 2.48 R", "GV WHOLE MLK GAL 007874202222 F 3.12")
+        assertEquals(r.toString(), "cumin", r.first().name)
+        assertEquals("", r.first().upc)
+    }
+    @Test fun transactionNumbersAreNotBarcodes() {
+        assertEquals(emptyList<String>(), parse("TC# 1234 5678 9012 3456 7890", "GV CUMIN 012345275170 F 2.48").map { it.name } - "cumin")
+    }
     @Test fun sameUpcMergesEvenWhenNameDiffers() {
         val r = parse("QX ZT UPEP 012345000770 F 4.93 R", "QX ZT UPFP 012345000770 F 4.93 R")
         assertEquals(1, r.size); assertEquals(2.0, r[0].quantity)

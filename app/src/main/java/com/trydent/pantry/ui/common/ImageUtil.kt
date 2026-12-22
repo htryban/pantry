@@ -29,3 +29,9 @@ suspend fun loadJpeg(context: Context, uri: Uri, maxEdge: Int = 1800): ByteArray
         ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
     }.getOrNull()
 }
+
+/** Re-encodes [jpeg] at [quality] to shrink what is sent to an AI provider; returns the input when it can't be decoded. */
+fun recompress(jpeg: ByteArray, quality: Int = 80): ByteArray = runCatching {
+    val bmp = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+    ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+}.getOrDefault(jpeg)

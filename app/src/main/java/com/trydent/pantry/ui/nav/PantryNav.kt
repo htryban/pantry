@@ -55,6 +55,8 @@ import com.trydent.pantry.ui.editor.EditorScreen
 import com.trydent.pantry.ui.grocery.GroceryScreen
 import com.trydent.pantry.ui.pantry.PantryScreen
 import com.trydent.pantry.ui.pantry.AskScreen
+import com.trydent.pantry.ui.pantry.BarcodeScanScreen
+import com.trydent.pantry.ui.pantry.PhotoScanScreen
 import com.trydent.pantry.ui.pantry.ReceiptScanScreen
 import com.trydent.pantry.ui.ai.AiSettingsScreen
 import com.trydent.pantry.ui.imports.ImportUrlScreen
@@ -73,6 +75,8 @@ import com.trydent.pantry.ui.timer.TimersPill
 @Serializable data object Ask : Route
 @Serializable data object AiSettings : Route
 @Serializable data object ReceiptScan : Route
+@Serializable data object BarcodeScan : Route
+@Serializable data object PhotoScan : Route
 
 private val navConfig = SavedStateConfiguration {
     serializersModule = SerializersModule {
@@ -86,6 +90,8 @@ private val navConfig = SavedStateConfiguration {
             subclass(Ask::class, Ask.serializer())
             subclass(AiSettings::class, AiSettings.serializer())
             subclass(ReceiptScan::class, ReceiptScan.serializer())
+            subclass(BarcodeScan::class, BarcodeScan.serializer())
+            subclass(PhotoScan::class, PhotoScan.serializer())
         }
     }
 }
@@ -133,6 +139,8 @@ fun PantryRoot(sharedText: String?, onSharedConsumed: () -> Unit, openedFile: Ur
                             onCategories = { push(Categories) },
                             onAsk = { push(Ask) },
                             onScanReceipt = { push(ReceiptScan) },
+                            onScanBarcodes = { push(BarcodeScan) },
+                            onScanPhoto = { push(PhotoScan) },
                             onAiSettings = { push(AiSettings) },
                         )
                     }
@@ -156,6 +164,8 @@ fun PantryRoot(sharedText: String?, onSharedConsumed: () -> Unit, openedFile: Ur
                     entry<Ask> { AskScreen(onBack = ::pop, onOpenRecipe = { push(Detail(it)) }, onAiSettings = { push(AiSettings) }) }
                     entry<AiSettings> { AiSettingsScreen(onBack = ::pop) }
                     entry<ReceiptScan> { ReceiptScanScreen(onBack = ::pop, onAiSettings = { push(AiSettings) }) }
+                    entry<BarcodeScan> { BarcodeScanScreen(onBack = ::pop) }
+                    entry<PhotoScan> { PhotoScanScreen(onBack = ::pop, onAiSettings = { push(AiSettings) }) }
                 },
             )
             // Under the dock when it is a pill across the top (only the Home screen has the dock).
@@ -171,7 +181,7 @@ private fun HomeScreen(
     layout: NavLayout, onToggleDock: () -> Unit,
     onOpen: (String) -> Unit, onNew: () -> Unit, onImportUrl: () -> Unit, onEdit: (String) -> Unit,
     onCook: (String, Double, UnitSystem) -> Unit, onCategories: () -> Unit,
-    onAsk: () -> Unit, onScanReceipt: () -> Unit, onAiSettings: () -> Unit,
+    onAsk: () -> Unit, onScanReceipt: () -> Unit, onScanBarcodes: () -> Unit, onScanPhoto: () -> Unit, onAiSettings: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Recipes) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -231,7 +241,7 @@ private fun HomeScreen(
                             }
                         } else RecipesPane(null, onOpen = onOpen, onNew = onNew, onImportUrl = onImportUrl, onEditCategories = onCategories,
                             addSheet = addSheet, onAddSheet = { addSheet = it }, showFab = cornerFab == null)
-                        Tab.Pantry -> PantryScreen(onScanReceipt = onScanReceipt, onAsk = onAsk)
+                        Tab.Pantry -> PantryScreen(onScanReceipt = onScanReceipt, onScanBarcodes = onScanBarcodes, onScanPhoto = onScanPhoto, onAsk = onAsk)
                         Tab.Grocery -> GroceryScreen()
                         Tab.Settings -> SettingsScreen(onCategories = onCategories, onAiSettings = onAiSettings)
                     }

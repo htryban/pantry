@@ -97,6 +97,7 @@ fun RecipesPane(
 
     Scaffold(
         modifier,
+        avoidKeyboard = false,   // only a search field at the top; the add button would jump up over the results
         floatingActionButton = {
             if (showFab) FloatingActionButton(onClick = { onAddSheet(true) }) { Icon(Icons.Default.Add, "Add recipe") }
         },
