@@ -41,6 +41,9 @@ project (not to the user). Use the project that already has your Android OAuth c
    A client ID is not a secret; it is safe to commit.
 5. Open the app, go to Settings, **Sign in with Google**. Use the same account as on the phone.
 
+If Google's page stays blank after picking the account, the site was probably opened inside another app (an in-app browser
+window), where the sign-in pop-up can't report back. Open it in the full browser instead.
+
 Until `GOOGLE_CLIENT_ID` is set the app shows a setup message and works offline only.
 
 ## Test locally

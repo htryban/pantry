@@ -5,6 +5,9 @@ const SCOPE = "https://www.googleapis.com/auth/drive.appdata openid email";
 const GIS = "https://accounts.google.com/gsi/client";
 const LS_EMAIL = "pantry.email";
 
+/** Google's pop-up can't report back from a browser window opened inside another app: it stays blank after picking the account. */
+export const SIGNIN_HINT = "If Google's page stays blank, open this site in your full browser instead of from inside another app.";
+
 let client = null, gisPromise = null;
 let accessToken = null, expiresAt = 0;
 let pending = null; // in-flight token request
