@@ -1,12 +1,12 @@
 // App-shell cache. Same-origin GETs: network first, fall back to the cache (so edits to the app arrive immediately and it
 // still opens offline). Everything else (Drive API, Google sign-in, recipe images on other sites) is never intercepted
 // or cached here: recipe data lives in IndexedDB.
-const CACHE = "pantry-shell-v1";
+const CACHE = "pantry-shell-v2";
 const SHELL = [
   "./", "index.html", "config.js", "manifest.webmanifest", "css/app.css",
   "js/app.js", "js/auth.js", "js/drive.js", "js/food.js", "js/groceryops.js", "js/image.js", "js/merge.js", "js/store.js", "js/sync.js", "js/timers.js", "js/util.js", "js/view.js",
   "js/views/categories.js", "js/views/common.js", "js/views/cook.js", "js/views/detail.js", "js/views/edit.js", "js/views/grocery.js", "js/views/list.js", "js/views/settings.js",
-  "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
+  "icons/icon-192.png", "icons/icon-512.png",
 ];
 
 self.addEventListener("install", (e) => {

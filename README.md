@@ -1,3 +1,5 @@
+<img src="web/icons/icon-512.png" width="128" alt="Pantry icon">
+
 # Pantry
 
 A recipe manager for Android, with a companion web app. Save recipes from any website, scale them,

@@ -2,5 +2,5 @@
   "name": "pantry-web",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test test/", "icons": "node tools/make-icons.mjs" }
+  "scripts": { "test": "node --test test/", "icons": "python3 ../tools/make-icons.py" }
 }

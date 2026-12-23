@@ -104,7 +104,7 @@ class TimerService : Service() {
     private fun runningNotification(list: List<TimerItem>): Notification {
         val running = list.filter { !it.ringing }.sortedBy { it.endAt }
         val b = NotificationCompat.Builder(this, CH_RUNNING)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_pantry)
             .setContentIntent(contentIntent())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -132,7 +132,7 @@ class TimerService : Service() {
 
     private fun doneNotification(t: TimerItem): Notification =
         NotificationCompat.Builder(this, CH_DONE)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_pantry)
             .setContentTitle("Timer done")
             .setContentText(t.label)
             .setPriority(NotificationCompat.PRIORITY_MAX)

@@ -26,11 +26,13 @@ import com.trydent.pantry.PantryApp
 import com.trydent.pantry.core.food.UnitSystem
 import com.trydent.pantry.data.SyncState
 import com.trydent.pantry.ui.common.Prefs
+import com.trydent.pantry.ui.common.IconTile
 import com.trydent.pantry.ui.common.LocalDockOnTop
 import com.trydent.pantry.ui.common.Scaffold
 import com.trydent.pantry.sync.SignInStatus
 import com.trydent.pantry.ui.common.fileRepo
 import com.trydent.pantry.ui.imports.rememberPaprikaImport
+import com.trydent.pantry.ui.theme.Accent
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -85,7 +87,7 @@ fun SettingsScreen(onCategories: () -> Unit, onAiSettings: () -> Unit = {}, modi
             ListItem(
                 headlineContent = { Text("Sign in with Google") },
                 supportingContent = { Text("Sync recipes across your devices using your own Drive. No extra cost.") },
-                leadingContent = { Icon(Icons.Default.AccountCircle, null) },
+                leadingContent = { IconTile(Icons.Default.AccountCircle, Accent.Blue) },
                 modifier = Modifier.clickable { fr.signInHelper.signIn() },
             )
         } else {
@@ -97,12 +99,12 @@ fun SettingsScreen(onCategories: () -> Unit, onAiSettings: () -> Unit = {}, modi
                     is SyncState.Error -> "Sync error: ${s.message}. Tap Sync now to retry."
                     else -> "Not synced yet"
                 }) },
-                leadingContent = { Icon(Icons.Default.AccountCircle, null) },
+                leadingContent = { IconTile(Icons.Default.AccountCircle, Accent.Blue) },
             )
-            ListItem(headlineContent = { Text("Sync now") }, leadingContent = { Icon(Icons.Default.Sync, null) },
+            ListItem(headlineContent = { Text("Sync now") }, leadingContent = { IconTile(Icons.Default.Sync, Accent.Green) },
                 modifier = Modifier.clickable { repo.requestSync() },
                 supportingContent = { if (sync is SyncState.Error) Text("Retry") })
-            ListItem(headlineContent = { Text("Sign out") }, leadingContent = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
+            ListItem(headlineContent = { Text("Sign out") }, leadingContent = { IconTile(Icons.AutoMirrored.Filled.Logout, Accent.Red) },
                 modifier = Modifier.clickable { confirmSignOut = true })
         }
 
@@ -121,8 +123,8 @@ fun SettingsScreen(onCategories: () -> Unit, onAiSettings: () -> Unit = {}, modi
         }
         if (android.os.Build.VERSION.SDK_INT >= 31) ListItem(
             headlineContent = { Text("Use wallpaper colors") },
-            supportingContent = { Text("Otherwise Pantry uses its own warm palette") },
-            leadingContent = { Icon(Icons.Default.Palette, null) },
+            supportingContent = { Text("Otherwise Pantry uses the green and copper of its icon") },
+            leadingContent = { IconTile(Icons.Default.Palette, Accent.Purple) },
             trailingContent = { Switch(wall, { scope.launch { prefs.setWallpaperColors(it) } }) },
         )
 
@@ -137,34 +139,34 @@ fun SettingsScreen(onCategories: () -> Unit, onAiSettings: () -> Unit = {}, modi
                 }
             }
         }
-        ListItem(headlineContent = { Text("Manage categories") }, leadingContent = { Icon(Icons.AutoMirrored.Filled.Label, null) },
+        ListItem(headlineContent = { Text("Manage categories") }, leadingContent = { IconTile(Icons.AutoMirrored.Filled.Label, Accent.Teal) },
             modifier = Modifier.clickable(onClick = onCategories))
         ListItem(headlineContent = { Text("Import from Paprika") }, supportingContent = { Text("Choose a .paprikarecipes export file") },
-            leadingContent = { Icon(Icons.Default.Restaurant, null) }, modifier = Modifier.clickable { paprika.start() })
+            leadingContent = { IconTile(Icons.Default.Restaurant, Accent.Orange) }, modifier = Modifier.clickable { paprika.start() })
 
         Section("Pantry")
         ListItem(headlineContent = { Text("AI assistant (optional)") },
             supportingContent = { Text("Recipe ideas and smarter receipt scanning with your own API key") },
-            leadingContent = { Icon(Icons.Default.AutoAwesome, null) }, modifier = Modifier.clickable(onClick = onAiSettings))
+            leadingContent = { IconTile(Icons.Default.AutoAwesome, Accent.Purple) }, modifier = Modifier.clickable(onClick = onAiSettings))
 
         Section("Backup")
         ListItem(headlineContent = { Text("Export now") }, supportingContent = { Text("Save all recipes to a zip file") },
-            leadingContent = { Icon(Icons.Default.Upload, null) },
+            leadingContent = { IconTile(Icons.Default.Upload, Accent.Blue) },
             modifier = Modifier.clickable { export.launch("pantry-${java.time.LocalDate.now()}.zip") })
-        ListItem(headlineContent = { Text("Restore from backup") }, leadingContent = { Icon(Icons.Default.Download, null) },
+        ListItem(headlineContent = { Text("Restore from backup") }, leadingContent = { IconTile(Icons.Default.Download, Accent.Teal) },
             modifier = Modifier.clickable { restore.launch(arrayOf("application/zip", "application/octet-stream")) })
         ListItem(
             headlineContent = { Text("Automatic daily backup") },
             supportingContent = { Text("Daily to Documents/Pantry Backups (last 14 kept)") },
-            leadingContent = { Icon(Icons.Default.Backup, null) },
+            leadingContent = { IconTile(Icons.Default.Backup, Accent.Green) },
             trailingContent = { Switch(autoBackup, { scope.launch { fr.setAutoBackup(it) } }) },
         )
 
         Section("About")
         ListItem(headlineContent = { Text("Pantry") }, supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} - GNU GPLv3") },
-            leadingContent = { Icon(Icons.Default.Info, null) })
+            leadingContent = { IconTile(Icons.Default.Info, Accent.Green) })
         ListItem(headlineContent = { Text("Source code") }, supportingContent = { Text("github.com/htryban/pantry") },
-            leadingContent = { Icon(Icons.Default.Code, null) },
+            leadingContent = { IconTile(Icons.Default.Code, Accent.Slate) },
             modifier = Modifier.clickable {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/htryban/pantry")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             })

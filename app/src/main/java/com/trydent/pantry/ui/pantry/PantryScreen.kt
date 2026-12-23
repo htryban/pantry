@@ -329,7 +329,7 @@ private fun PantryRow(item: PantryItem, onCycle: () -> Unit, onEdit: () -> Unit,
 private fun StatusPill(status: PantryStatus, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val (bg, fg) = when (status) {
-        PantryStatus.IN_STOCK -> cs.secondaryContainer to cs.onSecondaryContainer
+        PantryStatus.IN_STOCK -> cs.primaryContainer to cs.onPrimaryContainer
         PantryStatus.LOW -> cs.tertiaryContainer to cs.onTertiaryContainer
         PantryStatus.OUT -> cs.surfaceContainerHighest to cs.error
     }

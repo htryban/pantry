@@ -20,7 +20,7 @@ const banner = h("div", { class: "banner", hidden: true });
 const nav = h("nav", { class: "nav", "aria-label": "Main" });
 const app = document.getElementById("app");
 app.append(
-  h("header", { class: "topbar" }, h("a", { class: "brand", href: "#/" }, icon("pot", 26), h("span", {}, "Pantry")), h("span", { class: "spacer" }), syncBtn),
+  h("header", { class: "topbar" }, h("a", { class: "brand", href: "#/" }, h("img", { src: "icons/icon-192.png", width: 30, height: 30, alt: "" }), h("span", {}, "Pantry")), h("span", { class: "spacer" }), syncBtn),
   banner, nav, main, timerBar());
 
 let cleanup = null, current = "";

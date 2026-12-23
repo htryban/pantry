@@ -70,7 +70,7 @@ to point it at a different copy.
 ```
 index.html, config.js, manifest.webmanifest, sw.js
 css/app.css
-icons/                 SVG + PNG icons (node tools/make-icons.mjs regenerates the PNGs)
+icons/                 PNG icons (python3 ../tools/make-icons.py regenerates them from docs/icon.png)
 js/food.js             port of the Kotlin food engine (core/food/*.kt); same function names and order
 js/merge.js            pure merge rules (port of sync/Merge.kt)
 js/store.js            IndexedDB cache + in-memory state (port of data/LocalStore.kt)
