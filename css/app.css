@@ -1,24 +1,26 @@
-/* Pantry web. Warm Material-3-ish palette, hand written. */
+/* Pantry web. The Android app's palette (ui/theme/Color.kt): green and copper from the icon on lightly green neutrals. */
 :root {
-  --primary: #C8553D; --on-primary: #fff;
-  --primary-container: #FFDAD1; --on-primary-container: #410E04;
-  --bg: #FBF3E8; --surface: #FFF9F1; --surface-2: #F6EADB; --surface-3: #EFE0CE;
-  --text: #2B1D17; --text-2: #6B574C; --outline: #D9C5B2;
-  --accent: #8A4B00; --amt-bg: #FBE3C2; --amt-fg: #6B3A00;
-  --danger: #B3261E; --ok: #2E7D32;
-  --shadow: 0 1px 2px rgba(60, 30, 10, .12), 0 2px 8px rgba(60, 30, 10, .08);
-  --radius: 16px;
+  --primary: #016E2C; --on-primary: #FFFFFF;
+  --primary-container: #B6F1BD; --on-primary-container: #002607;
+  --secondary: #98501B; --secondary-container: #FEDCC7; --on-secondary-container: #421E00;
+  --bg: #F5FBF6; --surface: #FFFFFF; --surface-2: #E7F0E9; --surface-3: #DCE5DD;
+  --text: #181D19; --text-2: #404942; --outline: #BFC9C1;
+  --accent: #98501B; --amt-bg: #FEDCC7; --amt-fg: #421E00;
+  --danger: #BA1A1A; --ok: #016E2C;
+  --shadow: 0 1px 2px rgba(10, 40, 20, .12), 0 2px 8px rgba(10, 40, 20, .08);
+  --radius: 18px;
   --nav-h: 64px; --rail-w: 88px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #FFB4A2; --on-primary: #55180A;
-    --primary-container: #7A2E1C; --on-primary-container: #FFDAD1;
-    --bg: #1B1310; --surface: #251B17; --surface-2: #30241F; --surface-3: #3B2D26;
-    --text: #F4E6DC; --text-2: #BDA89B; --outline: #54433A;
-    --accent: #FFB86B; --amt-bg: #4A3315; --amt-fg: #FFD9A3;
-    --danger: #FFB4AB; --ok: #81C784;
+    --primary: #7BDB8C; --on-primary: #013914;
+    --primary-container: #085222; --on-primary-container: #B6F1BD;
+    --secondary: #FFB789; --secondary-container: #733D18; --on-secondary-container: #FEDCC7;
+    --bg: #0F1510; --surface: #1B211C; --surface-2: #252C26; --surface-3: #2F3631;
+    --text: #DAE1DC; --text-2: #BFC9C1; --outline: #404942;
+    --accent: #FFB789; --amt-bg: #733D18; --amt-fg: #FEDCC7;
+    --danger: #FFB4AB; --ok: #7BDB8C;
     --shadow: 0 1px 2px rgba(0, 0, 0, .5);
     color-scheme: dark;
   }
@@ -42,14 +44,15 @@ code { background: var(--surface-3); padding: 1px 5px; border-radius: 4px; }
 .topbar { grid-area: top; position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: .5rem; padding: .5rem 1rem; padding-top: calc(.5rem + env(safe-area-inset-top)); background: var(--primary); color: var(--on-primary); }
 @media (prefers-color-scheme: dark) { .topbar { background: var(--surface-2); color: var(--text); } }
 .brand { display: flex; align-items: center; gap: .5rem; font-weight: 700; font-size: 1.2rem; color: inherit; text-decoration: none; }
+.brand img { display: block; }
 .spacer { flex: 1; }
 .banner { grid-area: banner; display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem; background: var(--primary-container); color: var(--on-primary-container); font-size: .9rem; }
 .banner span { flex: 1; }
 main { grid-area: main; min-width: 0; padding-bottom: 1rem; }
 .nav { grid-area: nav; position: sticky; bottom: 0; z-index: 20; display: flex; justify-content: space-around; background: var(--surface-2); border-top: 1px solid var(--outline); padding-bottom: env(safe-area-inset-bottom); }
 .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: .5rem 0; font-size: .75rem; color: var(--text-2); text-decoration: none; min-height: var(--nav-h); justify-content: center; }
-.nav-item.on { color: var(--primary); font-weight: 600; }
-.nav-item.on .icon { background: var(--primary-container); color: var(--on-primary-container); border-radius: 14px; padding: 4px 18px; width: 60px; box-sizing: content-box; height: 24px; }
+.nav-item.on { color: var(--text); font-weight: 600; }
+.nav-item.on .icon { background: var(--secondary-container); color: var(--on-secondary-container); border-radius: 14px; padding: 4px 18px; width: 60px; box-sizing: content-box; height: 24px; }
 .nav-item .icon { padding: 4px 18px; box-sizing: content-box; }
 @media (min-width: 800px) {
   #app { grid-template-areas: "top top" "banner banner" "nav main"; grid-template-columns: var(--rail-w) 1fr; grid-template-rows: auto auto 1fr; }
@@ -88,13 +91,13 @@ textarea.field { resize: vertical; } .mono { font-family: ui-monospace, Menlo, m
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .5rem 0; }
 .chips.tight { margin: .25rem 0; }
 .chip { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--outline); background: transparent; color: var(--text); border-radius: 10px; padding: .3rem .8rem; min-height: 34px; font: inherit; font-size: .9rem; cursor: pointer; text-decoration: none; }
-.chip.on { background: var(--primary-container); color: var(--on-primary-container); border-color: transparent; }
+.chip.on { background: var(--secondary-container); color: var(--on-secondary-container); border-color: transparent; }
 .chip.static { cursor: default; background: var(--surface-2); border-color: transparent; }
 .chip-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin-left: .5rem; }
 .segmented { display: inline-flex; border: 1px solid var(--outline); border-radius: 999px; overflow: hidden; }
 .seg { border: 0; background: none; font: inherit; color: var(--text); padding: .4rem .9rem; min-height: 38px; cursor: pointer; }
 .seg + .seg { border-left: 1px solid var(--outline); }
-.seg.on { background: var(--primary-container); color: var(--on-primary-container); font-weight: 600; }
+.seg.on { background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; }
 .stars { display: inline-flex; align-items: center; color: #E8A317; } .stars span:not(.on) { color: var(--text-2); }
 .pill { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .7rem; background: var(--surface-2); border-radius: 999px; font-size: .85rem; color: var(--text-2); text-decoration: none; }
 .pill.link { color: var(--primary); }
@@ -117,7 +120,7 @@ textarea.field { resize: vertical; } .mono { font-family: ui-monospace, Menlo, m
 .card .pending { color: var(--accent); font-size: .85rem; margin: 0; }
 .fav-badge { position: absolute; top: 8px; right: 8px; background: var(--surface); color: var(--primary); border-radius: 50%; width: 32px; height: 32px; display: grid; place-items: center; }
 .rimg { display: block; width: 100%; object-fit: cover; background: var(--surface-3); }
-.rimg.ph { display: grid; place-items: center; color: var(--text-2); }
+.rimg.ph { display: grid; place-items: center; color: var(--secondary); background: linear-gradient(135deg, var(--primary-container), var(--surface-3)); }
 .card-img { aspect-ratio: 4 / 3; }
 
 /* ---- detail */
@@ -172,7 +175,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .45); }
 .dlg-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 #toasts { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + 12px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: .5rem; z-index: 60; pointer-events: none; }
 @media (min-width: 800px) { #toasts { bottom: 20px; } }
-.toast { background: #3a2a22; color: #fff; padding: .7rem 1.1rem; border-radius: 12px; box-shadow: var(--shadow); max-width: min(92vw, 480px); transition: opacity .3s; }
+.toast { background: #2C322D; color: #fff; padding: .7rem 1.1rem; border-radius: 12px; box-shadow: var(--shadow); max-width: min(92vw, 480px); transition: opacity .3s; }
 .toast.out { opacity: 0; }
 #sync-btn.spin .icon { animation: spin 1s linear infinite; } #sync-btn.bad { color: #FFE082; }
 @keyframes spin { to { transform: rotate(360deg); } }
