@@ -80,8 +80,8 @@ nothing about Pantry changes.
 
 1. In Google Keep, have a list (with checkboxes) titled **Grocery List**, in any mix of upper and lower case. Pantry
    never creates it: without that list, nothing syncs.
-2. Install **Pantry Keep Bridge**, the small LSPosed module in [keep-bridge/](keep-bridge/). In LSPosed, switch it on
-   for Google Keep, then force stop Keep.
+2. Install **Pantry Keep Bridge**, a small LSPosed module, from [Releases](https://github.com/htryban/pantry/releases)
+   (source in [keep-bridge/](keep-bridge/)). In LSPosed, switch it on for Google Keep, then force stop Keep.
 3. In the Gemini app, connect Google Workspace so Gemini can use Keep.
 4. In Pantry: Settings, "Sync groceries with Google Keep".
 5. Recommended: in Android's settings, set Google Keep's battery use to Unrestricted. Android gives apps you rarely
