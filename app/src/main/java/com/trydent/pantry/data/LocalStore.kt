@@ -305,6 +305,24 @@ class LocalStore(
         changed()
     }
 
+    /**
+     * Changes the grocery list in one step, so nothing the user does meanwhile is lost. [change] gets every item,
+     * deleted ones included, and returns the items to save and the ids to delete.
+     */
+    suspend fun changeGrocery(change: (List<GroceryItem>) -> Pair<List<GroceryItem>, List<String>>) {
+        var any = false
+        edit {
+            val (save, delete) = change(groceryMap.values.toList())
+            any = save.isNotEmpty() || delete.isNotEmpty()
+            if (!any) return@edit
+            val m = groceryMap.toMutableMap()
+            save.forEach { m[it.id] = it.copy(updatedAt = stamp(m[it.id]?.updatedAt), deleted = false) }
+            delete.forEach { id -> m[id]?.let { m[id] = it.copy(deleted = true, updatedAt = stamp(it.updatedAt)) } }
+            putGrocery(m, dirty = true)
+        }
+        if (any) changed()
+    }
+
     override suspend fun deleteGroceryItems(ids: List<String>) {
         if (ids.isEmpty()) return
         edit {

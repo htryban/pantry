@@ -7,6 +7,7 @@ import com.trydent.pantry.sync.DriveClient
 import com.trydent.pantry.sync.SignInHelper
 import com.trydent.pantry.sync.SyncEngine
 import com.trydent.pantry.sync.SyncScheduler
+import com.trydent.pantry.sync.keep.KeepSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,6 +38,9 @@ class FileRepository private constructor(
 
     /** UI: call `signInHelper.attach(activity)` in onCreate, then `signInHelper.signIn()`. */
     val signInHelper = SignInHelper(auth, scope)
+
+    /** Two-way sync of the grocery list with a Google Keep note, for rooted phones. */
+    val keep = KeepSync(app, store, scope)
 
     /** Signed-in Google account email, or null. */
     val account: StateFlow<String?> = auth.account.map { it?.email }.distinctUntilChanged()

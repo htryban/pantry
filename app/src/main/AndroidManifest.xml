@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- To see when Google Keep is done fetching, for the grocery list sync -->
+    <uses-permission android:name="android.permission.READ_SYNC_STATS" />
     <uses-permission android:name="android.permission.CAMERA" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -15,6 +17,8 @@
         <intent>
             <action android:name="android.accounts.AccountAuthenticator" />
         </intent>
+        <!-- Grocery list sync with Google Keep (rooted phones only) -->
+        <package android:name="com.google.android.keep" />
     </queries>
 
     <application
@@ -74,6 +78,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Kitchen countdown timers that keep running and ring an alarm while cooking" />
         </service>
+
+        <!-- Switched on together with the Keep sync setting -->
+        <receiver
+            android:name=".sync.keep.KeepReceiver"
+            android:enabled="false"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

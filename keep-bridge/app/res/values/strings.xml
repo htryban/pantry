@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pantry Keep Bridge</string>
+    <string name="description">Keeps Pantry\'s grocery list and your Google Keep note titled \"Grocery List\" the same, so items you ask Gemini to add show up in Pantry.</string>
+</resources>

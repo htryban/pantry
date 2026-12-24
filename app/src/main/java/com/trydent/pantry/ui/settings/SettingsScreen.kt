@@ -149,6 +149,9 @@ fun SettingsScreen(onCategories: () -> Unit, onAiSettings: () -> Unit = {}, modi
             supportingContent = { Text("Recipe ideas and smarter receipt scanning with your own API key") },
             leadingContent = { IconTile(Icons.Default.AutoAwesome, Accent.Purple) }, modifier = Modifier.clickable(onClick = onAiSettings))
 
+        Section("Gemini (rooted phones only)")
+        KeepSection()
+
         Section("Backup")
         ListItem(headlineContent = { Text("Export now") }, supportingContent = { Text("Save all recipes to a zip file") },
             leadingContent = { IconTile(Icons.Default.Upload, Accent.Blue) },

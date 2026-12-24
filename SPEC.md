@@ -128,3 +128,19 @@ cleanup still works.
 
 Code areas: core/food/PantryMatch.kt (pure), data + sync for pantry.json, ui/pantry/, core/ai/ (provider
 clients, prompts, key store), core/receipt/ (OCR text -> items parser).
+
+## Gemini tie-in through Google Keep (2026-12-23, rooted phones only)
+
+User decisions: no Google developer preview (Connected Apps / AppFunctions) for now. Instead a two-way sync of the
+grocery list with the Keep list titled "Grocery List", only if the user already has one; opt-in, documented as the
+Gemini tie-in for rooted users.
+
+- `keep-bridge/`: LSPosed module inside Keep (separate app, so root-hiding tools don't hide Pantry itself from Google
+  Play services). Reads the note from Keep's database, edits it through Keep's own code. See its README.
+- `sync/keep/KeepPlan.kt` (pure, tested): compares both lists with the links of the last sync. `KeepClient` = the
+  broadcast protocol, `KeepSync` = when to sync, the switch, `files/keep-links.json` (device-only).
+- Never deletes in Keep; ticks a line only for a recorded deletion (tombstone), so lost app data can't empty the list.
+- Imported items get the id `keep-<line id>`, so two devices importing the same line make one item.
+- Fetching (`KeepClient.fetch`): Keep usually sits in Android's RARE standby bucket, where its own sync jobs run out of
+  quota and wait for hours. Only a `requestSync` from the app on screen is exempt, so it must come from Pantry, not from
+  the bridge, and never on plain reads.

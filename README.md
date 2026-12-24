@@ -23,6 +23,11 @@ server and no account to create.
   which ingredients you already have, "Add missing to grocery list" adds only the rest, and
   "What can I make?" lists the recipes you can cook now or are one or two items away from.
   Checked-off groceries move to the pantry in one tap.
+- **Forgiving matching:** "Avocados" in your pantry covers "1 ripe avocado, thinly sliced". Cut and prep words,
+  plurals, accents, common synonyms (scallion and green onion, stock and broth), "butter or margarine" and small
+  typos ("avacado") are handled, while garlic powder still isn't garlic and beets aren't beef.
+- **Gemini grocery list (rooted phones only):** say "add milk to my grocery list" to Gemini and it lands in Pantry.
+  See [below](#gemini-and-google-keep-rooted-phones-only).
 - **Receipt scanning:** photograph a grocery receipt; the text is read on the phone and you tick
   what to add to the pantry. Item barcodes are looked up in Open Food Facts to get proper product
   names. Only the barcode numbers are sent, items the receipt marks as non-food are skipped, and
@@ -66,6 +71,37 @@ In the app: Settings, AI assistant, pick a provider, paste the key, tap "Test co
 
 Download the APK from [Releases](https://github.com/htryban/pantry/releases) and open it.
 Android 8.0 or later.
+
+## Gemini and Google Keep (rooted phones only)
+
+Gemini can't add to Pantry directly, but it can add to a Google Keep list. On a rooted phone with LSPosed, Pantry
+can keep its grocery list and one Keep list the same, both ways. It is off by default, and without root
+nothing about Pantry changes.
+
+1. In Google Keep, have a list (with checkboxes) titled **Grocery List**, in any mix of upper and lower case. Pantry
+   never creates it: without that list, nothing syncs.
+2. Install **Pantry Keep Bridge**, the small LSPosed module in [keep-bridge/](keep-bridge/). In LSPosed, switch it on
+   for Google Keep, then force stop Keep.
+3. In the Gemini app, connect Google Workspace so Gemini can use Keep.
+4. In Pantry: Settings, "Sync groceries with Google Keep".
+5. Recommended: in Android's settings, set Google Keep's battery use to Unrestricted. Android gives apps you rarely
+   open very little background time, so without this, new items may wait until you open Pantry or Keep.
+
+Then tell Gemini "add milk to my grocery list". If it picks another list or app, add "in Google Keep".
+
+| You do this | This happens |
+| --- | --- |
+| Add an item in Keep, by hand or through Gemini | It is added to Pantry |
+| Add an item in Pantry | It is added to the Keep list, or unchecked there if you bought it before |
+| Check or uncheck an item on either side | The other side follows |
+| Remove an item in Pantry, or clear the checked ones | It is checked off in Keep. Pantry never deletes anything in Keep |
+| Delete a line in Keep | It is removed from Pantry's grocery list |
+| Change an amount in Pantry | Keep gets a new line, and the old one is checked off |
+
+Lines that are already checked in Keep are not brought over. If an item changed on both sides, Keep wins.
+Pantry syncs when it opens, right after a change in Pantry, within seconds of Keep receiving a change, and
+otherwise about once an hour. To fetch right away, pull down on the grocery list or tap its refresh button: Keep then
+gets the latest from Google first. The same refresh also syncs with your other Pantry devices. How it works is in [keep-bridge/README.md](keep-bridge/README.md).
 
 ## Building
 

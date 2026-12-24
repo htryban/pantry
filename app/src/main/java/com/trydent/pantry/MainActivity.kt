@@ -41,6 +41,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Fetch what was added through Keep or Gemini while Pantry was closed.
+        (PantryApp.repo as com.trydent.pantry.data.FileRepository).keep.opened()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
