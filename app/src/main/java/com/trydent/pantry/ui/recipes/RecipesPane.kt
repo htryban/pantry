@@ -80,9 +80,12 @@ fun RecipesPane(
     val paprika = rememberPaprikaImport()
     // 0 = off, 1 = "Can make" (nothing missing), 2 = "Almost" (1-2 missing). Only offered when the pantry has items.
     var pantryFilter by rememberSaveable { mutableStateOf(0) }
-    val matches: Map<String, RecipeMatch> = remember(recipes, pantry) {
-        if (pantry.none { it.status != com.trydent.pantry.model.PantryStatus.OUT || it.staple }) emptyMap()
-        else PantryMatch.index(pantry).let { idx -> recipes.associate { it.id to PantryMatch.summary(it, idx) } }
+    // Off the main thread: the first pass over a few hundred recipes takes a noticeable moment.
+    val matches: Map<String, RecipeMatch> by produceState(emptyMap(), recipes, pantry) {
+        value = if (pantry.none { it.status != com.trydent.pantry.model.PantryStatus.OUT || it.staple }) emptyMap()
+        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            PantryMatch.index(pantry).let { idx -> recipes.associate { it.id to PantryMatch.summary(it, idx) } }
+        }
     }
     val shown = remember(recipes, query, selected, categories, favs, sort, pantryFilter, matches) {
         filterRecipes(recipes, query, selected, categories, favs, sort).filter { r ->
