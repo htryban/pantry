@@ -109,7 +109,9 @@ fun PantryRoot(sharedText: String?, onSharedConsumed: () -> Unit, openedFile: Ur
         if (sharedText != null) {
             val url = FoodSafe.findUrl(sharedText)
             while (stack.size > 1) stack.removeAt(stack.lastIndex)
-            push(ImportUrl(url ?: sharedText.trim()))
+            // A whole recipe as text (say, shared from another Pantry) is read as it is, even when it names its web page.
+            val whole = com.trydent.pantry.core.importer.TextRecipe.parse(sharedText) != null
+            push(ImportUrl(if (whole) sharedText else url ?: sharedText.trim()))
             onSharedConsumed()
         }
     }

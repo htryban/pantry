@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.READ_SYNC_STATS" />
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- In-app updates from GitHub Releases; the second lets later ones install without a confirmation (Android 12+). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Lets Pantry see an installed microG (found by its account authenticator) for Google sign-in. -->
@@ -78,6 +82,8 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Kitchen countdown timers that keep running and ring an alarm while cooking" />
         </service>
+
+        <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
 
         <!-- Switched on together with the Keep sync setting -->
         <receiver

@@ -12,6 +12,7 @@ class PantryApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.trydent.pantry.update.Updater.init(this)
         RecipeScraper.init(this)
         repo = createRepository(this)
         // URLs queued by the web app (which can't fetch other sites) are imported here on sync.

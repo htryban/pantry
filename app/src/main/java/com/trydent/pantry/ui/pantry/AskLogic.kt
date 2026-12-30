@@ -1,6 +1,7 @@
 package com.trydent.pantry.ui.pantry
 
 import com.trydent.pantry.core.ai.RecipeBrief
+import com.trydent.pantry.core.ai.Suggestion
 import com.trydent.pantry.core.food.IngredientParser
 import com.trydent.pantry.core.food.PantryMatch
 import com.trydent.pantry.core.food.RecipeMatch
@@ -95,6 +96,20 @@ object AskLogic {
             r to (textScore(r, tokens, categories) * 6.0 - m.missing - frac * 2)
         }.sortedWith(compareByDescending<Pair<Recipe, Double>> { it.second }.thenBy { it.first.name.lowercase() })
             .take(limit).map { it.first }
+    }
+
+    /** What to ask for: the typed words plus the category chips that are on. */
+    fun request(query: String, kinds: List<String>): String {
+        val extra = kinds.filter { !query.contains(it, ignoreCase = true) }.joinToString(", ")
+        return listOf(query.trim(), extra).filter { it.isNotEmpty() }.joinToString(". Kind of dish: ")
+    }
+
+    /** Categories for a saved idea: its cuisine, when there is one by that name, and the meals that were asked for. */
+    fun categoriesFor(s: Suggestion, categories: List<Category>, chosen: Set<String>): List<String> {
+        val cuisine = s.cuisine.split(Regex("[/,&]| and ")).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        return categories.filter { !it.deleted }.filter {
+            if (it.kind == com.trydent.pantry.model.CategoryKind.MEAL) it.id in chosen else it.name.trim().lowercase() in cuisine
+        }.map { it.id }
     }
 
     fun brief(r: Recipe): RecipeBrief {

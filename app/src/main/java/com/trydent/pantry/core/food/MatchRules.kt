@@ -26,14 +26,14 @@ internal object MatchRules {
     private val DROP = setOf(
         "cubed", "torn", "crumbled", "julienned", "warm", "warmed", "chilled", "uncooked", "halved", "quartered",
         "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
-        "inch", "cm", "about", "other", "shaved", "serve",
+        "inch", "cm", "about", "other", "shaved", "serve", "mashed", "very",
     )
 
     /** Shapes, containers and measures: dropped when something else is left to name the food. */
     private val CUTS = setOf(
         "wedge", "slice", "piece", "floret", "sprig", "strip", "shaving", "chunk", "cube", "head", "bunch", "handful",
         "pinch", "dash", "knob", "can", "jar", "bag", "box", "bottle", "package", "packet", "cup", "tbsp", "tsp",
-        "pound", "lb", "ounce", "oz", "block",
+        "pound", "lb", "ounce", "oz", "block", "matchstick", "squeeze", "splash", "drizzle", "sprinkle",
     )
 
     /** "leaf" adds nothing to these. Not bay, curry, lime, grape or banana leaves, which are different foods. */
@@ -86,6 +86,8 @@ internal object MatchRules {
         if (w.any { it == "celery" || it == "lemongrass" || it == "rhubarb" }) {
             w = w.filter { it != "stalk" && it != "rib" && it != "stick" }.ifEmpty { w }
         }
+        // "avocado halves", but not "half and half"
+        if ("half" in w && "and" !in w) w = w.filter { it != "half" }.ifEmpty { w }
         if ("corn" in w) w = w.filter { it != "ear" }
         w = w.filterIndexed { i, x -> !(x == "leaf" && i > 0 && w[i - 1] in LEAFY) }
         // a "stock cube" is not stock
@@ -110,6 +112,12 @@ internal object MatchRules {
             "potato" -> POTATOES
             "pea" -> PEAS
             "yogurt" -> setOf("greek", "natural")
+            "avocado" -> setOf("hass")
+            // brown, wild, short grain and arborio cook differently
+            "rice" -> if ("short" in words) setOf("white") else setOf("white", "long", "medium", "grain", "jasmine", "basmati", "instant", "minute", "steamed")
+            "tomato" -> setOf("roma", "plum", "heirloom", "beefsteak", "vine")
+            "cucumber" -> setOf("english", "persian", "hothouse", "kirby")
+            "egg" -> setOf("hard", "soft", "boiled", "poached", "scrambled", "beaten")
             "pepper" -> if ("bell" in words) BELLS else return words
             else -> return words
         }

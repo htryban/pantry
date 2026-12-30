@@ -25,8 +25,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trydent.pantry.PantryApp
 import com.trydent.pantry.core.ai.*
-import com.trydent.pantry.core.food.MatchStatus
-import com.trydent.pantry.core.food.PantryMatch
 import com.trydent.pantry.model.CategoryKind
 import com.trydent.pantry.model.PantryItem
 import com.trydent.pantry.model.Recipe
@@ -54,14 +52,16 @@ class AskViewModel : ViewModel() {
     var categoryIds by mutableStateOf(setOf<String>())
     private var job: Job? = null
 
-    fun ask(chef: PantryChef, query: String, servings: Int, pantry: List<PantryItem>, recipes: List<Recipe>, categories: List<com.trydent.pantry.model.Category>) {
+    /** [kinds]: the names of the category chips that are on. */
+    fun ask(chef: PantryChef, query: String, kinds: List<String>, servings: Int, pantry: List<PantryItem>, recipes: List<Recipe>, categories: List<com.trydent.pantry.model.Category>) {
         job?.cancel()
-        loading = true; error = null; askedFor = query
+        loading = true; error = null; askedFor = (listOf(query) + kinds).filter { it.isNotBlank() }.joinToString(", ")
+        val request = AskLogic.request(query, kinds)
         job = viewModelScope.launch {
             try {
-                val briefs = withContext(Dispatchers.Default) { AskLogic.rankForAi(recipes, pantry, categories, query).map(AskLogic::brief) }
-                val r = chef.suggest(query.ifBlank { "Anything that works" }, servings, pantry, briefs)
-                result = r
+                val briefs = withContext(Dispatchers.Default) { AskLogic.rankForAi(recipes, pantry, categories, request).map(AskLogic::brief) }
+                val r = chef.suggest(request.ifBlank { "Anything that works" }, servings, pantry, briefs)
+                result = withContext(Dispatchers.Default) { IdeaCheck.settle(r, pantry, recipes, servings) }
             } catch (e: AiException) {
                 result = null; error = e.failure
             } catch (e: CancellationException) {
@@ -81,6 +81,7 @@ class AskViewModel : ViewModel() {
 fun AskScreen(onBack: () -> Unit, onOpenRecipe: (String) -> Unit, onAiSettings: () -> Unit, vm: AskViewModel = viewModel()) {
     val repo = PantryApp.repo
     val ctx = LocalContext.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val prefs = remember { Prefs(ctx.applicationContext) }
     val store = remember { AiConfigStore(ctx.applicationContext) }
@@ -92,7 +93,8 @@ fun AskScreen(onBack: () -> Unit, onOpenRecipe: (String) -> Unit, onAiSettings: 
     val servings = if (vm.servings > 0) vm.servings else savedServings
     val snackbar = remember { SnackbarHostState() }
     var preview by remember { mutableStateOf<Suggestion?>(null) }
-    var savedTitles by rememberSaveable { mutableStateOf(setOf<String>()) }
+    /** Title to recipe id, for ideas saved from here. */
+    var savedIds by rememberSaveable { mutableStateOf(mapOf<String, String>()) }
     val aiOn = config.isConfigured
 
     val (ready, almost) = remember(recipes, pantry, categories, vm.query, vm.categoryIds) {
@@ -108,25 +110,23 @@ fun AskScreen(onBack: () -> Unit, onOpenRecipe: (String) -> Unit, onAiSettings: 
 
     fun ask() {
         val chef = Ai.clientFor(config)?.let { PantryChef(it) } ?: return
-        vm.ask(chef, vm.query.trim(), servings, pantry, recipes, categories)
+        focus.clearFocus()
+        vm.ask(chef, vm.query.trim(), categories.filter { it.id in vm.categoryIds }.sortedBy { it.kind }.map { it.name }, servings, pantry, recipes, categories)
     }
 
     fun save(s: Suggestion) {
-        val r = s.toRecipe() ?: return
+        val r = s.toRecipe()?.let { it.copy(categoryIds = AskLogic.categoriesFor(s, categories, vm.categoryIds)) } ?: return
         scope.launch {
             repo.saveRecipe(r)
-            savedTitles = savedTitles + s.title
+            savedIds = savedIds + (s.title to r.id)
             say("Saved \"${r.name}\" to your recipes", "Open") { onOpenRecipe(r.id) }
         }
     }
 
     fun addMissing(s: Suggestion) {
         scope.launch {
-            val saved = s.savedRecipeId.takeIf { it.isNotBlank() }?.let { repo.recipe(it) }
-            val items = if (saved != null) {
-                saved.ingredients.map { FoodSafe.parse(it) }.filter { !it.isHeader && PantryMatch.match(it.raw, pantry).status == MatchStatus.MISSING }
-            } else s.missing.filter { it.isNotBlank() }.map { FoodSafe.parse(it) }
-            val n = GroceryOps.addIngredients(repo, saved?.id, items)
+            // [missing] was checked against the pantry and scaled to the servings asked for (IdeaCheck)
+            val n = GroceryOps.addIngredients(repo, s.savedRecipeId.takeIf { it.isNotBlank() }, s.missing.map { FoodSafe.parse(it) })
             say(if (n == 0) "Nothing to add" else "Added $n item${if (n == 1) "" else "s"} to the grocery list")
         }
     }
@@ -207,9 +207,9 @@ fun AskScreen(onBack: () -> Unit, onOpenRecipe: (String) -> Unit, onAiSettings: 
                     vm.result?.let { r ->
                         if (r.note.isNotBlank()) item("note") { Text(r.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         if (r.isEmpty) item("none") { Text("No ideas came back. Try rewording, or add more to your pantry.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        suggestionSection("Make now", "make", r.makeNow, savedTitles, ::save, ::addMissing, { preview = it }, onOpenRecipe)
-                        suggestionSection("Quick shopping trip", "trip", r.quickTrip, savedTitles, ::save, ::addMissing, { preview = it }, onOpenRecipe)
-                        suggestionSection("With swaps", "swap", r.withSwaps, savedTitles, ::save, ::addMissing, { preview = it }, onOpenRecipe)
+                        suggestionSection("Make now", "make", r.makeNow, savedIds, ::save, ::addMissing, { preview = it }, onOpenRecipe)
+                        suggestionSection("Quick shopping trip", "trip", r.quickTrip, savedIds, ::save, ::addMissing, { preview = it }, onOpenRecipe)
+                        suggestionSection("With swaps", "swap", r.withSwaps, savedIds, ::save, ::addMissing, { preview = it }, onOpenRecipe)
                     }
                 }
 
@@ -269,8 +269,9 @@ fun AskScreen(onBack: () -> Unit, onOpenRecipe: (String) -> Unit, onAiSettings: 
                 Text("Directions", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                 s.recipe.directions.forEachIndexed { i, d -> Text("${i + 1}. $d") }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { save(s); preview = null }, enabled = s.title !in savedTitles) {
-                        Text(if (s.title in savedTitles) "Saved" else "Save to recipes")
+                    val id = savedIds[s.title]
+                    Button(onClick = { preview = null; if (id == null) save(s) else onOpenRecipe(id) }) {
+                        Text(if (id == null) "Save to recipes" else "Open saved recipe")
                     }
                     if (s.missing.isNotEmpty()) FilledTonalButton(onClick = { addMissing(s) }) { Text("Add missing to grocery") }
                 }
@@ -281,18 +282,18 @@ fun AskScreen(onBack: () -> Unit, onOpenRecipe: (String) -> Unit, onAiSettings: 
 
 @OptIn(ExperimentalLayoutApi::class)
 private fun androidx.compose.foundation.lazy.LazyListScope.suggestionSection(
-    title: String, id: String, list: List<Suggestion>, savedTitles: Set<String>,
+    title: String, id: String, list: List<Suggestion>, savedIds: Map<String, String>,
     onSave: (Suggestion) -> Unit, onAddMissing: (Suggestion) -> Unit, onView: (Suggestion) -> Unit, onOpen: (String) -> Unit,
 ) {
     if (list.isEmpty()) return
     item("$id-h") { Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp)) }
-    items(list.size, key = { "$id-$it" }) { i -> SuggestionCard(list[i], list[i].title in savedTitles, onSave, onAddMissing, onView, onOpen) }
+    items(list.size, key = { "$id-$it" }) { i -> SuggestionCard(list[i], savedIds[list[i].title], onSave, onAddMissing, onView, onOpen) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SuggestionCard(
-    s: Suggestion, saved: Boolean, onSave: (Suggestion) -> Unit, onAddMissing: (Suggestion) -> Unit,
+    s: Suggestion, saved: String?, onSave: (Suggestion) -> Unit, onAddMissing: (Suggestion) -> Unit,
     onView: (Suggestion) -> Unit, onOpen: (String) -> Unit,
 ) {
     Card(Modifier.fillMaxWidth()) {
@@ -314,9 +315,10 @@ private fun SuggestionCard(
                 if (s.isSaved) Button(onClick = { onOpen(s.savedRecipeId) }) { Text("Open") }
                 else {
                     Button(onClick = { onView(s) }) { Text("View") }
-                    OutlinedButton(onClick = { onSave(s) }, enabled = !saved) { Text(if (saved) "Saved" else "Save to recipes") }
+                    if (saved == null) OutlinedButton(onClick = { onSave(s) }) { Text("Save to recipes") }
+                    else OutlinedButton(onClick = { onOpen(saved) }) { Text("Open saved recipe") }
                 }
-                if (s.missing.isNotEmpty() || s.isSaved) TextButton(onClick = { onAddMissing(s) }) {
+                if (s.missing.isNotEmpty()) TextButton(onClick = { onAddMissing(s) }) {
                     Icon(Icons.Default.AddShoppingCart, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add missing to grocery")
                 }
             }

@@ -181,7 +181,7 @@ fun PantryScreen(
                 }
                 OutlinedTextField(
                     quick, { quick = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), singleLine = true,
-                    placeholder = { Text("Add an item, e.g. 2 cans crushed tomatoes") },
+                    placeholder = { Text("Add, e.g. 2 cans tomatoes") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { quickAdd() }),
                     trailingIcon = {
                         Row {

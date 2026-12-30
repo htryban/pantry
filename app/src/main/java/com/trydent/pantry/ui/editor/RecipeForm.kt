@@ -1,5 +1,7 @@
 package com.trydent.pantry.ui.editor
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.activity.compose.BackHandler
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -38,6 +40,7 @@ import kotlinx.coroutines.launch
 
 /** Editable copy of a recipe; shared by the editor and the import review screen. */
 class RecipeDraft(val base: Recipe, photo: ByteArray? = null) {
+    private val firstPhoto = photo
     var name by mutableStateOf(base.name)
     var description by mutableStateOf(base.description)
     var ingredients by mutableStateOf(base.ingredients.joinToString("\n"))
@@ -55,6 +58,19 @@ class RecipeDraft(val base: Recipe, photo: ByteArray? = null) {
     val categoryIds: SnapshotStateList<String> = base.categoryIds.toMutableStateList()
     var newPhoto by mutableStateOf<ByteArray?>(photo)
     var removePhoto by mutableStateOf(false)
+
+    /** The number scaling starts from follows what is written, until the user sets it to something else. */
+    fun writeServings(text: String) {
+        val now = servingsCount.trim().toDoubleOrNull()
+        if (now == null || now == FoodSafe.servings(servings)) {
+            servingsCount = FoodSafe.servings(text)?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
+        }
+        servings = text
+    }
+
+    private val start = toRecipe()
+    /** True when leaving now would lose something the user did. */
+    val changed: Boolean get() = newPhoto !== firstPhoto || removePhoto || toRecipe() != start
 
     fun toRecipe(): Recipe {
         val lines = { s: String -> s.lines().map { it.trim() }.filter { it.isNotEmpty() } }
@@ -87,6 +103,11 @@ fun RecipeFormScreen(
     val scope = rememberCoroutineScope()
     val categories by PantryApp.repo.categories.collectAsState()
     var saving by remember { mutableStateOf(false) }
+    var confirmLeave by remember { mutableStateOf(false) }
+    fun leave() { if (!saving && draft.changed) confirmLeave = true else onClose() }
+    BackHandler(enabled = draft.changed) { leave() }
+    val next = KeyboardOptions(imeAction = ImeAction.Next)
+    val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
     val snackbar = remember { SnackbarHostState() }
 
     val takePhoto = rememberPhotoCapture("cap", onDenied = { scope.launch { snackbar.showCameraDenied(ctx) } }) { uri ->
@@ -108,7 +129,7 @@ fun RecipeFormScreen(
         topBar = {
             TopAppBar(
                 title = { Text(title) },
-                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close") } },
+                navigationIcon = { IconButton(onClick = ::leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close") } },
                 actions = {
                     Button(
                         enabled = !saving && draft.name.isNotBlank(),
@@ -136,7 +157,7 @@ fun RecipeFormScreen(
                 val photoModel: Any? = draft.newPhoto
                     ?: if (draft.removePhoto) null else PantryApp.repo.photoFile(draft.base.photo)
                     ?: draft.base.imageUrl.takeIf { it.isNotBlank() && !draft.removePhoto }
-                Box(Modifier.fillMaxWidth().height(if (wide) 260.dp else 200.dp).clip(RoundedCornerShape(24.dp))) {
+                Box(Modifier.fillMaxWidth().height(if (photoModel == null) 112.dp else if (wide) 260.dp else 200.dp).clip(RoundedCornerShape(24.dp))) {
                     if (photoModel != null) {
                         AsyncImage(photoModel, "Recipe photo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     } else RecipeImage(Recipe(id = "", name = ""), Modifier.fillMaxSize())
@@ -151,9 +172,9 @@ fun RecipeFormScreen(
                     }
                 }
 
-                OutlinedTextField(draft.name, { draft.name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
-                OutlinedTextField(draft.description, { draft.description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(draft.name, { draft.name = it }, label = { Text("Name (needed to save)") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
+                OutlinedTextField(draft.description, { draft.description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2, keyboardOptions = sentences)
 
                 // Rating
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -167,16 +188,16 @@ fun RecipeFormScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(draft.servings, { draft.servings = it }, label = { Text("Servings (as written)") }, modifier = Modifier.weight(2f), singleLine = true)
+                    OutlinedTextField(draft.servings, draft::writeServings, label = { Text("Makes") }, placeholder = { Text("4 servings, 12 cookies") },
+                        modifier = Modifier.weight(2f), singleLine = true, keyboardOptions = next)
                     OutlinedTextField(draft.servingsCount, { draft.servingsCount = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text("Base #") }, modifier = Modifier.weight(1f), singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
-                        placeholder = { FoodSafe.servings(draft.servings)?.let { Text(it.toString()) } })
+                        label = { Text("Serves") }, modifier = Modifier.weight(1f), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal, imeAction = ImeAction.Next))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(draft.prepTime, { draft.prepTime = it }, label = { Text("Prep") }, modifier = Modifier.weight(1f), singleLine = true)
-                    OutlinedTextField(draft.cookTime, { draft.cookTime = it }, label = { Text("Cook") }, modifier = Modifier.weight(1f), singleLine = true)
-                    OutlinedTextField(draft.totalTime, { draft.totalTime = it }, label = { Text("Total") }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(draft.prepTime, { draft.prepTime = it }, label = { Text("Prep") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = next)
+                    OutlinedTextField(draft.cookTime, { draft.cookTime = it }, label = { Text("Cook") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = next)
+                    OutlinedTextField(draft.totalTime, { draft.totalTime = it }, label = { Text("Total") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = next)
                 }
 
                 if (wide) {
@@ -184,18 +205,18 @@ fun RecipeFormScreen(
                         OutlinedTextField(draft.ingredients, { draft.ingredients = it }, label = { Text("Ingredients (one per line)") },
                             supportingText = { Text("Section headers: end a line with a colon") }, modifier = Modifier.weight(1f), minLines = 8)
                         OutlinedTextField(draft.directions, { draft.directions = it }, label = { Text("Directions (one step per line)") },
-                            modifier = Modifier.weight(1f), minLines = 8)
+                            modifier = Modifier.weight(1f), minLines = 8, keyboardOptions = sentences)
                     }
                 } else {
                     OutlinedTextField(draft.ingredients, { draft.ingredients = it }, label = { Text("Ingredients (one per line)") },
                         supportingText = { Text("Section headers: end a line with a colon") }, modifier = Modifier.fillMaxWidth(), minLines = 6)
                     OutlinedTextField(draft.directions, { draft.directions = it }, label = { Text("Directions (one step per line)") },
-                        modifier = Modifier.fillMaxWidth(), minLines = 6)
+                        modifier = Modifier.fillMaxWidth(), minLines = 6, keyboardOptions = sentences)
                 }
-                OutlinedTextField(draft.notes, { draft.notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(draft.notes, { draft.notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2, keyboardOptions = sentences)
                 OutlinedTextField(draft.nutrition, { draft.nutrition = it }, label = { Text("Nutrition") }, modifier = Modifier.fillMaxWidth(), minLines = 1)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(draft.sourceName, { draft.sourceName = it }, label = { Text("Source name") }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(draft.sourceName, { draft.sourceName = it }, label = { Text("Source name") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = next)
                     OutlinedTextField(draft.sourceUrl, { draft.sourceUrl = it }, label = { Text("Source URL") }, modifier = Modifier.weight(1.5f), singleLine = true)
                 }
 
@@ -204,6 +225,14 @@ fun RecipeFormScreen(
             }
         }
     }
+
+    if (confirmLeave) AlertDialog(
+        onDismissRequest = { confirmLeave = false },
+        title = { Text("Discard your changes?") },
+        text = { Text("What you typed here isn't saved yet.") },
+        confirmButton = { TextButton(onClick = { confirmLeave = false; onClose() }) { Text("Discard") } },
+        dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Keep editing") } },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -129,8 +129,8 @@ class PantryChef(private val client: AiClient) {
 
 Rules:
 - Respect the user's request (cuisine, meal, diet, time, mood). If the request is empty, suggest varied everyday dinners.
-- Never invent pantry items. Only treat an ingredient as on hand if it is in the pantry list or the "always on hand" staples (salt, pepper, water, cooking oil, and similar). Items marked (low) may not cover a big recipe; items marked (out) are not available.
-- Three groups. "makeNow": every ingredient is already on hand. "quickTrip": needs 1 to 3 extra ingredients from a store; list each in "missing" with an amount, e.g. "1 lb ground beef". "withSwaps": would be a good dish if a pantry item replaces a missing ingredient; list each in "substitutions" as use=<pantry item>, instead=<ingredient it replaces>, note=<short reason or effect on the dish>. Put a dish in only one group. Return at most 3 dishes per requested group; fewer, or none, is fine if nothing sensible fits. Leave groups that were not requested empty.
+- Never invent pantry items. An ingredient is on hand only if it is in the pantry list, or is salt, pepper or water. Anything in the list counts as on hand, in any amount and however it is cut: never ask the user to buy it. Items marked (low) may not cover a big recipe; items marked (out) are not available.
+- Three groups. "makeNow": every ingredient is already on hand. "quickTrip": needs 1 to 3 extra ingredients from a store; list each in "missing" with an amount, e.g. "1 lb ground beef". "withSwaps": would be a good dish if a pantry item replaces a missing ingredient; list each in "substitutions" as use=<pantry item>, instead=<ingredient it replaces>, note=<short reason or effect on the dish>. The replaced ingredient must be one the user does not have. Use plain names without amounts, and only offer a swap an experienced cook would make: it has to do the same job in the dish (never raw flour for bread or tortillas). Before you answer, go through each recipe's ingredients one by one: whatever is not on hand must be in "missing" or "substitutions". Put a dish in only one group. Aim for 2 or 3 clearly different dishes per requested group; fewer, or none, is fine if nothing sensible fits. Leave groups that were not requested empty.
 - Prefer a saved recipe when it fits: set "savedRecipeId" to its exact id from the saved list and leave "recipe" with empty lists. Otherwise set "savedRecipeId" to "" and write a full simple recipe in "recipe". Toss-together dishes are fine but must be sensible and tasty, not random combinations.
 - Recipe ingredients are plain lines with amounts scaled to the requested servings (e.g. "1 1/2 cups cooked rice"). Use US units (cups, tbsp, oz, lb, F) unless the request implies metric. Directions are short, clear steps. prepTime and cookTime like "10 min"; servings like "4 servings".
 - "missing" and "substitutions" must be empty when they don't apply. "title" is a short dish name, "description" one sentence, "cuisine" one or two words (or "").
@@ -284,7 +284,10 @@ Rules:
                     savedRecipeId = id,
                     recipe = if (id.isNotEmpty()) GeneratedRecipe() else s.recipe,
                     missing = s.missing.filter { it.isNotBlank() },
-                    substitutions = s.substitutions.filter { it.use.isNotBlank() && it.instead.isNotBlank() },
+                    // the pantry is sent as "name | amount | place", and models copy the whole line now and then
+                    substitutions = s.substitutions.map {
+                        it.copy(use = it.use.substringBefore('|').trim(), instead = it.instead.substringBefore('|').trim())
+                    }.filter { it.use.isNotBlank() && it.instead.isNotBlank() },
                 )
             }
             return Suggestions(clean(raw.makeNow), clean(raw.quickTrip), clean(raw.withSwaps), raw.note.trim())

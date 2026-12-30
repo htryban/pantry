@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.trydent.pantry.PantryApp
 import com.trydent.pantry.core.importer.ImportedRecipe
 import com.trydent.pantry.core.importer.RecipeScraper
+import com.trydent.pantry.core.importer.TextRecipe
 import com.trydent.pantry.ui.dev.FoodSafe
 import com.trydent.pantry.ui.editor.RecipeDraft
 import com.trydent.pantry.ui.editor.RecipeFormScreen
@@ -55,6 +56,14 @@ fun ImportUrlScreen(
     var url by rememberSaveable { mutableStateOf(initialUrl.orEmpty()) }
     var state by remember { mutableStateOf<ImportState>(ImportState.Input) }
 
+    /** Reads [text] as a recipe if it is one: something shared or copied that isn't just a link. */
+    fun readText(text: String): Boolean {
+        val r = TextRecipe.parse(text) ?: return false
+        url = ""
+        state = ImportState.Review(ImportedRecipe(r, null, emptyList()))
+        return true
+    }
+
     fun run() {
         val target = FoodSafe.findUrl(url.trim()) ?: url.trim().takeIf { it.isNotEmpty() }?.let { if (it.startsWith("http")) it else "https://$it" }
         if (target == null) return
@@ -72,7 +81,7 @@ fun ImportUrlScreen(
 
     // Auto-start for shared URLs; prefill from the clipboard otherwise.
     LaunchedEffect(Unit) {
-        if (!initialUrl.isNullOrBlank()) run()
+        if (!initialUrl.isNullOrBlank()) { if (!readText(initialUrl)) run() }
         else {
             delay(250) // clipboard is readable only once the window has focus
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -98,7 +107,7 @@ fun ImportUrlScreen(
                 }
             }
             else -> Scaffold(topBar = {
-                TopAppBar(title = { Text("Import from a website") },
+                TopAppBar(title = { Text("Import a recipe") },
                     navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close") } })
             }) { pad ->
                 BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
@@ -113,15 +122,15 @@ fun ImportUrlScreen(
                             Text(url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                         }
                         else -> {
-                            Text("Paste the link to a recipe. Pantry pulls out just the ingredients and directions.", style = MaterialTheme.typography.bodyLarge)
+                            Text("Paste a link and Pantry pulls out just the ingredients and directions. You can also copy a whole recipe as text, from a message or a note, and tap the paste button.", style = MaterialTheme.typography.bodyLarge)
                             OutlinedTextField(
-                                url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Recipe URL") }, singleLine = true,
+                                url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Recipe link") }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                                 keyboardActions = KeyboardActions(onGo = { run() }),
                                 trailingIcon = {
                                     IconButton(onClick = {
                                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()?.let { url = FoodSafe.findUrl(it) ?: it }
+                                        cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()?.let { if (!readText(it)) url = FoodSafe.findUrl(it) ?: it }
                                     }) { Icon(Icons.Default.ContentPaste, "Paste") }
                                 },
                             )

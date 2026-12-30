@@ -98,11 +98,16 @@ fun RecipesPane(
         }
     }
 
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) { com.trydent.pantry.update.Updater.consumeJustUpdated()?.let { snackbar.showSnackbar("Updated to Pantry $it") } }
+
     Scaffold(
         modifier,
+        snackbarHost = { SnackbarHost(snackbar) },
         avoidKeyboard = false,   // only a search field at the top; the add button would jump up over the results
         floatingActionButton = {
-            if (showFab) FloatingActionButton(onClick = { onAddSheet(true) }) { Icon(Icons.Default.Add, "Add recipe") }
+            // The empty screen has its own buttons for adding.
+            if (showFab && (recipes.isNotEmpty() || !loaded)) FloatingActionButton(onClick = { onAddSheet(true) }) { Icon(Icons.Default.Add, "Add recipe") }
         },
     ) { pad ->
         val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -125,6 +130,7 @@ fun RecipesPane(
                     }
                 }
             }
+            com.trydent.pantry.ui.settings.UpdatePill(Modifier.padding(start = 16.dp))
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(vertical = 6.dp)) {
                 item {
@@ -152,7 +158,10 @@ fun RecipesPane(
                 EmptyState(onImportUrl, paprika.start, onNew, Modifier.padding(bottom = pad.calculateBottomPadding()))
             } else if (shown.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding()), contentAlignment = Alignment.Center) {
-                    Text("No recipes match.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("No recipes match.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { query = ""; selected = emptySet(); favs = false; pantryFilter = 0 }) { Text("Clear search and filters") }
+                    }
                 }
             } else {
                 LazyVerticalGrid(
@@ -168,7 +177,7 @@ fun RecipesPane(
 
     if (addSheet) ModalBottomSheet(onDismissRequest = { onAddSheet(false) }) {
         Column(Modifier.padding(bottom = 24.dp)) {
-            AddRow(Icons.Default.Language, "From website (paste URL)") { onAddSheet(false); onImportUrl() }
+            AddRow(Icons.Default.Language, "From a link or copied text") { onAddSheet(false); onImportUrl() }
             AddRow(Icons.Default.Edit, "Type it in") { onAddSheet(false); onNew() }
             AddRow(Icons.Default.Restaurant, "From Paprika export") { onAddSheet(false); paprika.start() }
         }
@@ -191,7 +200,7 @@ private fun EmptyState(onUrl: () -> Unit, onPaprika: () -> Unit, onManual: () ->
     ) {
         Icon(Icons.Default.MenuBook, null, Modifier.size(88.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(16.dp))
-        Text("Your pantry is empty", style = MaterialTheme.typography.headlineSmall)
+        Text("No recipes yet", style = MaterialTheme.typography.headlineSmall)
         Text("Save a recipe from any website, or bring your recipes over from Paprika.", style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
         Spacer(Modifier.height(8.dp))

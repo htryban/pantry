@@ -13,6 +13,13 @@ object Ai {
         AiProvider.CUSTOM -> ""
     }
 
+    /** Who to ask while [model] is overloaded. Only between the small models, which cost about the same. */
+    fun geminiStandby(model: String): String? = when (model.removePrefix("models/")) {
+        "gemini-3.5-flash-lite" -> "gemini-3.1-flash-lite"
+        "gemini-3.1-flash-lite" -> "gemini-3.5-flash-lite"
+        else -> null
+    }
+
     /** A client for [config], or null when not configured. */
     fun clientFor(config: AiConfig): AiClient? {
         if (!config.isConfigured) return null
@@ -20,7 +27,7 @@ object Ai {
         return when (config.provider!!) {
             AiProvider.CLAUDE -> ClaudeClient(config.apiKey, model)
             AiProvider.OPENAI -> RetryingClient(OpenAiCompatClient(config.baseUrl.ifBlank { OPENAI_BASE }, config.apiKey, model, custom = false))
-            AiProvider.GEMINI -> RetryingClient(GeminiClient(config.apiKey, model))
+            AiProvider.GEMINI -> RetryingClient(GeminiClient(config.apiKey, model), standby = geminiStandby(model)?.let { GeminiClient(config.apiKey, it) })
             AiProvider.CUSTOM -> RetryingClient(OpenAiCompatClient(config.baseUrl, config.apiKey, model, custom = true, format = config.customFormat))
         }
     }

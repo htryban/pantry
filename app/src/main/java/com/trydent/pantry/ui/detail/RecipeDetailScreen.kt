@@ -105,7 +105,7 @@ fun RecipeDetailScreen(
                     IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Edit recipe") }
                     IconButton(onClick = {
                         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_SUBJECT, recipe.name).putExtra(Intent.EXTRA_TEXT, shareText(recipe)), null))
+                            .putExtra(Intent.EXTRA_SUBJECT, recipe.name).putExtra(Intent.EXTRA_TEXT, shareText(view)), null))
                     }) { Icon(Icons.Default.Share, "Share recipe") }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Delete recipe") }
                 },
@@ -227,24 +227,24 @@ private fun MetaRow(r: Recipe, onSource: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ScalingControls(base: Double?, factor: Double, onFactor: (Double) -> Unit, system: UnitSystem, onSystem: (UnitSystem) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (base != null) {
+        // Wraps: on a folded phone the chips don't fit beside the stepper.
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (base != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(end = 8.dp)) {
                 val current = base * factor
-                FilledTonalIconButton(onClick = { onFactor(((Math.round(current) - 1).coerceAtLeast(1)) / base) }) { Icon(Icons.Default.Remove, "Fewer servings") }
+                FilledTonalIconButton(onClick = { stepServings(current, -1)?.let { onFactor(it / base) } }, enabled = stepServings(current, -1) != null) { Icon(Icons.Default.Remove, "Fewer servings") }
                 Column(Modifier.widthIn(min = 84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (abs(current - Math.round(current)) < 0.05) Math.round(current).toString() else "%.1f".format(current), style = MaterialTheme.typography.titleLarge)
                     Text("servings", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                FilledTonalIconButton(onClick = { onFactor((Math.round(current) + 1) / base) }) { Icon(Icons.Default.Add, "More servings") }
-                Spacer(Modifier.width(12.dp))
+                FilledTonalIconButton(onClick = { stepServings(current, 1)?.let { onFactor(it / base) } }) { Icon(Icons.Default.Add, "More servings") }
             }
-            listOf(0.5 to "½×", 1.0 to "1×", 2.0 to "2×", 3.0 to "3×").forEach { (f, l) ->
-                FilterChip(selected = abs(factor - f) < 0.001, onClick = { onFactor(f) }, label = { Text(l) }, modifier = Modifier.padding(end = 4.dp))
-            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(0.5 to "½×", 1.0 to "1×", 2.0 to "2×", 3.0 to "3×").forEach { (f, l) ->
+                FilterChip(selected = abs(factor - f) < 0.001, onClick = { onFactor(f) }, label = { Text(l) })
+            } }
         }
         SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
             val opts = listOf(UnitSystem.ORIGINAL to "Original", UnitSystem.US to "US", UnitSystem.METRIC to "Metric")
@@ -294,9 +294,13 @@ private fun IngredientsPanel(view: RecipeView, checks: Set<Int>, matches: List<M
             Icon(Icons.Default.Kitchen, null); Spacer(Modifier.width(8.dp)); Text("Add missing to grocery list ($missing)")
         }
         if (low > 0) TextButton(onClick = { onAddPantryGaps(true) }) { Text("Add missing and running low (${missing + low})") }
-        FilledTonalButton(onClick = onAddToGrocery, enabled = view.parsed.any { !it.isHeader }) {
-            Icon(Icons.Default.AddShoppingCart, null); Spacer(Modifier.width(8.dp)); Text("Add unchecked to grocery list")
+        // With a pantry to compare against, the missing things are what one usually wants; this is the second choice.
+        val all: @Composable RowScope.() -> Unit = {
+            Icon(Icons.Default.AddShoppingCart, null); Spacer(Modifier.width(8.dp)); Text(if (checks.isEmpty()) "Add all to grocery list" else "Add unchecked to grocery list")
         }
+        val any = view.parsed.any { !it.isHeader }
+        if (missing > 0) TextButton(onClick = onAddToGrocery, enabled = any, content = all)
+        else FilledTonalButton(onClick = onAddToGrocery, enabled = any, content = all)
     }
 }
 

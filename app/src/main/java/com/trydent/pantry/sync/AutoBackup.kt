@@ -19,6 +19,8 @@ object AutoBackup {
     /** True when done or not applicable; false to ask WorkManager to retry. */
     suspend fun run(context: Context, store: LocalStore): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
+        // A test copy must not write into (or prune) the real app's backup folder.
+        if (context.packageName.endsWith(".test")) return true
         store.awaitLoaded()
         val cr = context.contentResolver
         val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)

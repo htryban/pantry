@@ -18,6 +18,43 @@ class PantryMatchWordingTest {
     private fun have(vararg pairs: Pair<String, String>) = check(MatchStatus.HAVE, *pairs)
     private fun missing(vararg pairs: Pair<String, String>) = check(MatchStatus.MISSING, *pairs)
 
+    /** Having the food counts, whatever the recipe does with it. */
+    @Test fun plainRice() {
+        have(
+            "Rice" to "1 1/2 cups white rice", "Rice" to "3 cups long grain rice", "Rice" to "2 cups cooked jasmine rice", "White rice" to "1 cup rice",
+            "Basmati rice" to "1 cup long-grain white rice", "Brown rice" to "1 cup long grain brown rice",
+        )
+        missing(
+            "Rice" to "2 tbsp rice vinegar", "Rice" to "1 cup cauliflower rice", "White rice" to "1 cup brown rice", "Rice" to "1 cup arborio rice",
+            "Rice" to "8 oz rice noodles", "Rice vinegar" to "1 cup white rice",
+        )
+    }
+
+    @Test fun anyWayOfCuttingIt() {
+        val lines = listOf(
+            "1 avocado, sliced", "sliced avocado", "1 sliced avocado, for serving", "avocado slices", "1 ripe avocado, pitted and thinly sliced",
+            "½ avocado, mashed", "1 cup mashed avocado", "2 cups diced avocado", "1 avocado (peeled, pitted, and cubed)", "1 large Hass avocado",
+            "1/2 of an avocado", "avocado halves", "1 small avocado - chopped", "avocado chunks", "2 medium-ripe avocados", "avocado, for topping",
+            "1 avocado, halved, pitted, and sliced lengthwise", "thinly sliced avocado (optional)", "fresh avocado slices, to serve",
+        )
+        for (have in listOf("Avocado", "Avocados", "Hass avocado", "Avacado", "Ripe avocados")) {
+            assertEquals("having $have", emptyList<String>(), lines.filter { PantryMatch.match(it, listOf(item(have))).status != MatchStatus.HAVE })
+        }
+        have(
+            "Tomatoes" to "2 roma tomatoes, seeded and diced", "Tomato" to "tomato slices", "Cucumber" to "1 English cucumber, sliced",
+            "Carrots" to "1 cup matchstick carrots", "Onion" to "1/2 onion, thinly sliced", "Mushrooms" to "8 oz sliced mushrooms",
+            "Bananas" to "3 very ripe mashed bananas", "Apple" to "1 apple, cored and sliced", "Lemon" to "lemon slices, for serving",
+            "Eggs" to "4 hard-boiled eggs, sliced", "Spinach" to "2 cups packed baby spinach", "Butter" to "4 tbsp butter, melted and cooled",
+            "Lime" to "a squeeze of lime juice", "Half and half" to "1/2 cup half and half", "Eggs" to "2 hard boiled eggs",
+            "Potatoes" to "2 lbs potatoes, peeled and cut into 1-inch cubes", "Cabbage" to "3 cups thinly shredded cabbage",
+        )
+        missing(
+            "Milk" to "1 cup half and half", "Half and half" to "1 cup milk", "Tomatoes" to "1 cup sun dried tomatoes in oil", "Eggplant" to "2 eggs",
+            "Avocado" to "2 tbsp avocado oil", "Avocado oil" to "1 avocado, sliced", "Tomato paste" to "1 tomato, sliced", "Tomatoes" to "2 tbsp tomato paste",
+            "Potato chips" to "2 potatoes, sliced", "Banana peppers" to "1 banana, sliced", "Apple cider vinegar" to "1 apple, sliced",
+        )
+    }
+
     @Test fun cutsAndForms() {
         have(
             "Avocados" to "2 cups cubed avocado", "Broccoli" to "3 cups broccoli florets", "Garlic" to "6 garlic cloves",

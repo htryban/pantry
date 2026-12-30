@@ -1,5 +1,6 @@
 package com.trydent.pantry.ui.grocery
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,7 +61,24 @@ fun GroceryScreen(modifier: Modifier = Modifier) {
         val t = text.trim()
         if (t.isEmpty()) return
         text = ""
-        scope.launch { GroceryOps.addManual(repo, t) }
+        scope.launch {
+            val msg = when (GroceryOps.addManual(repo, t)) {
+                GroceryOps.Added.THERE -> "Already on your list"
+                GroceryOps.Added.MERGED -> "Added to the amount on your list"
+                GroceryOps.Added.NEW -> null
+            }
+            if (msg != null) { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) }
+        }
+    }
+
+    var editing by remember { mutableStateOf<GroceryItem?>(null) }
+    fun remove(gone: List<GroceryItem>) {
+        scope.launch {
+            repo.deleteGroceryItems(gone.map { it.id })
+            snackbar.currentSnackbarData?.dismiss()
+            val what = gone.singleOrNull()?.let { "\"${GroceryOps.shown(it.text)}\"" } ?: "${gone.size} items"
+            if (snackbar.showSnackbar("Removed $what", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) repo.saveGroceryItems(gone)
+        }
     }
 
     val canRefresh = keep != KeepStatus.Off || account != null
@@ -99,7 +117,7 @@ fun GroceryScreen(modifier: Modifier = Modifier) {
                         if (r == SnackbarResult.ActionPerformed) PantryOps.undoMove(repo, moved)
                     }
                 }) { Text("Move to pantry") }
-                TextButton(onClick = { scope.launch { repo.deleteGroceryItems(checked.map { it.id }) } }) { Text("Clear checked") }
+                TextButton(onClick = { remove(checked) }) { Text("Clear checked") }
         }
         OutlinedTextField(
             text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), singleLine = true,
@@ -121,14 +139,14 @@ fun GroceryScreen(modifier: Modifier = Modifier) {
                     Text(aisle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 2.dp))
                 }
-                items(list, key = { it.id }) { g -> GroceryRow(g, { scope.launch { repo.saveGroceryItems(listOf(g.copy(checked = it))) } }, { scope.launch { repo.deleteGroceryItems(listOf(g.id)) } }) }
+                items(list, key = { it.id }) { g -> GroceryRow(g, { scope.launch { repo.saveGroceryItems(listOf(g.copy(checked = it))) } }, { remove(listOf(g)) }, { editing = g }) }
             }
             if (checked.isNotEmpty()) {
                 item(key = "h-done") {
                     Text("In the cart", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 2.dp))
                 }
-                items(checked, key = { it.id }) { g -> GroceryRow(g, { scope.launch { repo.saveGroceryItems(listOf(g.copy(checked = it))) } }, { scope.launch { repo.deleteGroceryItems(listOf(g.id)) } }) }
+                items(checked, key = { it.id }) { g -> GroceryRow(g, { scope.launch { repo.saveGroceryItems(listOf(g.copy(checked = it))) } }, { remove(listOf(g)) }, { editing = g }) }
             }
         }
         }
@@ -136,13 +154,31 @@ fun GroceryScreen(modifier: Modifier = Modifier) {
     }
     }
     }
+    editing?.let { g -> EditItemDialog(g, { editing = null }) { t -> editing = null; scope.launch { GroceryOps.edit(repo, g, t) } } }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GroceryRow(g: GroceryItem, onChecked: (Boolean) -> Unit, onDelete: () -> Unit) {
+private fun EditItemDialog(g: GroceryItem, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(GroceryOps.shown(g.text)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit item") },
+        text = {
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Amount and item") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) onSave(text) }))
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+private fun GroceryRow(g: GroceryItem, onChecked: (Boolean) -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
     val state = rememberSwipeToDismissBoxState(confirmValueChange = {
-        if (it != SwipeToDismissBoxValue.Settled) { onDelete(); true } else false
+        // Never settles on "dismissed": that would be remembered, and an undone row would come back empty.
+        if (it != SwipeToDismissBoxValue.Settled) onDelete()
+        false
     })
     SwipeToDismissBox(
         state,
@@ -155,11 +191,11 @@ private fun GroceryRow(g: GroceryItem, onChecked: (Boolean) -> Unit, onDelete: (
     ) {
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).heightIn(min = 52.dp)
-                .clickable { onChecked(!g.checked) }.padding(horizontal = 12.dp),
+                .combinedClickable(onClick = { onChecked(!g.checked) }, onLongClick = onEdit, onLongClickLabel = "Edit item").padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(g.checked, null, Modifier.padding(horizontal = 8.dp))
-            Text(g.text, style = MaterialTheme.typography.bodyLarge,
+            Text(GroceryOps.shown(g.text), Modifier.weight(1f).padding(vertical = 6.dp), style = MaterialTheme.typography.bodyLarge,
                 textDecoration = if (g.checked) TextDecoration.LineThrough else null,
                 color = if (g.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
         }

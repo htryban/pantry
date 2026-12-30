@@ -8,7 +8,7 @@ server and no account to create.
 
 ## Features
 
-- **Import from any website:** paste a link or share a page from your browser. Pantry reads the
+- **Import from any website:** paste a link or share a page from your browser, or share a recipe as plain text. Pantry reads the
   recipe (schema.org data, the common recipe plugins, or the page's own lists) and skips the
   story above it. Sites that block apps are loaded in a built-in browser instead.
 - **Import from Paprika:** open a `.paprikarecipes` export, or pick it in Settings. Photos,
@@ -55,6 +55,10 @@ server and no account to create.
   Google Drive (the `drive.appdata` scope: Pantry can't see your other files). Sync runs at start,
   a few seconds after each change and every few hours.
 - **Backups:** a daily zip in `Documents/Pantry Backups` (last 14 kept), plus export and restore.
+- **In-app updates:** Pantry looks at this repo's GitHub Releases when you open it (at most every 6 hours; you can
+  turn it off, and pre-releases are opt-in). A newer version shows as a pill on the Recipes screen: tap it for the
+  release notes, then "Update" downloads the APK, checks it against what GitHub published and the installed app's
+  signing key, and hands it to Android's installer. Android asks once to allow Pantry to install apps.
 - **Web app:** <https://htryban.github.io/pantry/> reads and edits the same recipes in any browser.
   Links added there are imported by the phone on its next sync (browsers can't read other sites).
 
@@ -62,7 +66,7 @@ server and no account to create.
 
 In the app: Settings, AI assistant, pick a provider, paste the key, tap "Test connection". Keys are stored encrypted on the device.
 
-- **Gemini (free tier):** open [Google AI Studio](https://aistudio.google.com/apikey), sign in, tap "Create API key" (accept the terms; let it create a project if asked), copy the key. The free tier works without billing, with rate limits; on it Google may use prompts to improve its products. Turn on billing in AI Studio to stop that.
+- **Gemini (free tier):** open [Google AI Studio](https://aistudio.google.com/apikey), sign in, tap "Create API key" (accept the terms; let it create a project if asked), copy the key. The free tier works without billing, with rate limits; on it Google may use prompts to improve its products. Turn on billing in AI Studio to stop that. If you use Gemini 3.5 or 3.1 Flash-Lite and it is overloaded or slow, Pantry asks the other one of the two.
 - **Claude:** [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys). Needs a Claude Console account with API credits, separate from a claude.ai subscription (Max/Team plans may include monthly API credits claimable on claude.ai).
 - **OpenAI:** [platform.openai.com/api-keys](https://platform.openai.com/api-keys). Needs prepaid API credits, separate from ChatGPT Plus.
 - **Custom server:** any OpenAI-compatible endpoint (Ollama, llama.cpp server, LM Studio, vLLM, a Hermes model on your own server). Enter a base URL such as `http://myserver:11434/v1` (Ollama) and a model name; the key is optional.

@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.trydent.pantry.BuildConfig
 import com.trydent.pantry.PantryApp
 import com.trydent.pantry.core.food.UnitSystem
 import com.trydent.pantry.data.SyncState
@@ -166,8 +165,7 @@ fun SettingsScreen(onCategories: () -> Unit, onAiSettings: () -> Unit = {}, modi
         )
 
         Section("About")
-        ListItem(headlineContent = { Text("Pantry") }, supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} - GNU GPLv3") },
-            leadingContent = { IconTile(Icons.Default.Info, Accent.Green) })
+        UpdateRows()
         ListItem(headlineContent = { Text("Source code") }, supportingContent = { Text("github.com/htryban/pantry") },
             leadingContent = { IconTile(Icons.Default.Code, Accent.Slate) },
             modifier = Modifier.clickable {

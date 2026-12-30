@@ -95,16 +95,30 @@ fun formatDuration(totalSeconds: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
 }
 
-fun shareText(r: Recipe): String = buildString {
+/** The servings one step up or down from [current], always a whole number; null when there is no lower one. */
+fun stepServings(current: Double, by: Int): Double? =
+    (if (by > 0) Math.floor(current + 1e-6) + 1 else Math.ceil(current - 1e-6) - 1).takeIf { it >= 1 }
+
+/** The recipe as text, with the amounts as shown on screen: scaled and in the chosen units. */
+fun shareText(v: RecipeView): String = buildString {
+    val r = v.recipe
     appendLine(r.name)
     if (r.sourceUrl.isNotBlank()) appendLine(r.sourceUrl)
-    if (r.servings.isNotBlank()) appendLine("Servings: ${r.servings}")
+    val scaled = kotlin.math.abs(v.factor - 1.0) > 1e-6
+    val base = r.servingsCount ?: FoodSafe.servings(r.servings)
+    if (scaled && base != null) appendLine("Servings: ${com.trydent.pantry.core.food.Format.amount(com.trydent.pantry.core.food.Amount(base * v.factor))}")
+    else if (!scaled && r.servings.isNotBlank()) appendLine("Servings: ${r.servings}")
+    listOf("Prep" to r.prepTime, "Cook" to r.cookTime, "Total" to r.totalTime).filter { it.second.isNotBlank() }
+        .forEach { (k, t) -> appendLine("$k: ${com.trydent.pantry.core.food.TimeText.tidy(t)}") }
     appendLine()
     appendLine("Ingredients")
-    r.ingredients.forEach { appendLine(if (FoodSafe.isHeaderLine(it)) "\n" + FoodSafe.headerText(it) else "- $it") }
+    v.scaled.forEachIndexed { i, p -> appendLine(if (p.isHeader) "\n" + FoodSafe.headerText(p.raw) + ":" else "- " + v.ingredientTexts[i]) }
     appendLine()
     appendLine("Directions")
     var n = 1
-    r.directions.forEach { if (FoodSafe.isHeaderLine(it)) appendLine("\n" + FoodSafe.headerText(it)) else appendLine("${n++}. $it") }
+    r.directions.forEach {
+        if (FoodSafe.isHeaderLine(it)) appendLine("\n" + FoodSafe.headerText(it) + ":")
+        else appendLine("${n++}. " + FoodSafe.scaleStep(it, v.factor, v.system))
+    }
     if (r.notes.isNotBlank()) { appendLine(); appendLine("Notes"); appendLine(r.notes) }
 }.trim()

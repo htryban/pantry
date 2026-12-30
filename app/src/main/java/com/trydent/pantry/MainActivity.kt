@@ -47,6 +47,12 @@ class MainActivity : ComponentActivity() {
         (PantryApp.repo as com.trydent.pantry.data.FileRepository).keep.opened()
     }
 
+    override fun onResume() {
+        super.onResume()
+        com.trydent.pantry.update.Updater.onResume()
+        com.trydent.pantry.update.Updater.checkIfDue()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
